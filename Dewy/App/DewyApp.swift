@@ -90,7 +90,7 @@ struct SplashView: View {
                         .frame(width: 150, height: 150)
                 }
                 .scaleEffect(shown ? 1 : 0.86)
-                Text("טיפוח קוריאני בהתאמה אישית,\nשאפשר לסמוך עליו")
+                Text("טיפוח קוריאני\nשנבנה סביב העור שלך")
                     .font(.dewy(20, .regular))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.white.opacity(0.92))
