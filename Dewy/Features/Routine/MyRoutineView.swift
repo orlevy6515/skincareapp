@@ -1,0 +1,204 @@
+import SwiftUI
+
+/// "השגרה שלי": the daily-use screen for products the user already owns.
+struct MyRoutineView: View {
+    @Environment(AppModel.self) private var model
+    @State private var showSuccess = false
+    @State private var selectedStep: RoutineStep?
+    @State private var showStageStart = false
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if model.packageState == .awaitingDelivery {
+                    ShippingView { showStageStart = true }
+                } else if model.dayInStage >= model.currentStage.plannedDays {
+                    StageCompleteView()
+                } else {
+                    routine
+                }
+            }
+            .background(Theme.porcelain)
+            .toolbar(.hidden, for: .navigationBar)
+            .sheet(isPresented: $showSuccess) { SuccessSheet() }
+            .sheet(item: $selectedStep) { step in
+                StepDetailSheet(step: step).presentationDetents([.medium])
+            }
+            .fullScreenCover(isPresented: $showStageStart) { StageStartView() }
+        }
+    }
+
+    private var routine: some View {
+        @Bindable var model = model
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("שלב \(model.currentStage.id) · \(model.currentStage.name)").captionStyle()
+                        Text("השגרה שלי").font(.system(size: 26, weight: .semibold))
+                    }
+                    Spacer()
+                    VStack(alignment: .trailing, spacing: 0) {
+                        HStack(alignment: .firstTextBaseline, spacing: 1) {
+                            Text("\(model.dayInStage)").font(Theme.display(30))
+                            Text("/\(model.currentStage.plannedDays)").captionStyle()
+                        }
+                        .environment(\.layoutDirection, .leftToRight)
+                        Text("ימים בחבילה").font(.system(size: 10.5)).foregroundStyle(Theme.muted)
+                    }
+                }
+                .padding(.top, 8)
+
+                ProgressView(value: Double(model.dayInStage), total: Double(model.currentStage.plannedDays))
+                    .tint(Theme.ink)
+                Text("החבילה הגיעה ב־\(model.packageArrivedOn) · עוד \(model.daysLeft) ימים לסיום השלב")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.muted)
+
+                Picker("זמן", selection: $model.daypart) {
+                    ForEach(Daypart.allCases) { part in
+                        Text("\(part.rawValue) · \(model.doneCount(for: part))/\(model.steps(for: part).count)").tag(part)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .padding(.vertical, 4)
+
+                VStack(spacing: 0) {
+                    let steps = model.steps(for: model.daypart)
+                    ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
+                        stepRow(step, number: index + 1)
+                        if index < steps.count - 1 { Divider().overlay(Theme.line) }
+                    }
+                }
+
+                successCard
+
+                if model.daysLeft <= 7 {
+                    endingSoonCard
+                }
+
+                Button("הדגמה: לדלג לסוף השלב") { model.jumpToStageEnd() }
+                    .font(.footnote)
+                    .foregroundStyle(Theme.muted)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 8)
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 24)
+        }
+    }
+
+    private func stepRow(_ step: RoutineStep, number: Int) -> some View {
+        let done = model.doneSteps.contains(step.id)
+        return HStack(spacing: 10) {
+            Button {
+                withAnimation(.snappy) { model.toggleStep(step) }
+            } label: {
+                ZStack {
+                    Circle()
+                        .fill(done ? Theme.ink : .clear)
+                        .overlay(Circle().stroke(done ? Theme.ink : Theme.chipBorder, lineWidth: 1))
+                    if done {
+                        Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+                    } else {
+                        Text("\(number)").font(.system(size: 12))
+                    }
+                }
+                .frame(width: 26, height: 26)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(done ? "בוטל סימון" : "סימון כבוצע")
+
+            Button { selectedStep = step } label: {
+                HStack(spacing: 10) {
+                    ProductTile(product: step.product, size: 42, corner: 9)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("\(step.slot) · \(step.product.name)")
+                            .font(.system(size: 14, weight: .semibold))
+                            .strikethrough(done)
+                        Text(step.amount).font(.system(size: 11)).foregroundStyle(Theme.muted)
+                        if step.needsReorder {
+                            Text("● להזמין שוב").font(.system(size: 10.5)).foregroundStyle(Theme.rose)
+                        } else if let left = step.daysLeftNote {
+                            Text(left).font(.system(size: 10.5)).foregroundStyle(Theme.muted)
+                        }
+                    }
+                    Spacer()
+                    Image(systemName: "info.circle").foregroundStyle(Theme.faint)
+                }
+                .foregroundStyle(Theme.ink)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.vertical, 8)
+        .opacity(done ? 0.5 : 1)
+    }
+
+    private var successCard: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("שמת לב לשינוי?").font(.system(size: 14, weight: .semibold))
+                Text("סמני הצלחה ותעדי אותה").font(.caption).foregroundStyle(Theme.sageText)
+            }
+            Spacer()
+            Button("+ הצלחה") { showSuccess = true }
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 14).padding(.vertical, 7)
+                .background(Capsule().fill(Theme.ink))
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 12).fill(Theme.sage))
+        .padding(.top, 6)
+    }
+
+    @ViewBuilder
+    private var endingSoonCard: some View {
+        if let next = model.nextStage {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("שלב ה\(model.currentStage.name) מסתיים בעוד \(model.daysLeft) ימים").font(.system(size: 14, weight: .semibold))
+                Text("הבא בתור: \(next.name). \(next.goal) אפשר להזמין מראש כדי שהחבילה תגיע בזמן.")
+                    .captionStyle()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .dewyCard()
+        }
+    }
+}
+
+struct StepDetailSheet: View {
+    let step: RoutineStep
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 12) {
+                ProductTile(product: step.product, size: 64, corner: 12)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(step.product.brand).captionStyle()
+                    Text(step.product.name).font(.system(size: 18, weight: .semibold))
+                    Chip(title: step.product.keyActive, kind: .plain)
+                }
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text("איך משתמשים").font(.system(size: 14, weight: .semibold))
+                Text(step.amount)
+            }
+            if !step.product.why.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Label("למה זה בשגרה שלך", systemImage: "sparkles")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Theme.sageText)
+                    Text(step.product.why)
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 12).fill(Theme.sage))
+            }
+            Spacer()
+        }
+        .font(.subheadline)
+        .padding(24)
+        .background(Theme.porcelain)
+    }
+}
