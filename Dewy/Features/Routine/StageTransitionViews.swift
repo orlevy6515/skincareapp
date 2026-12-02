@@ -340,13 +340,18 @@ struct ProductFeedbackView: View {
                 VStack(spacing: 6) {
                     row("מוצרים חדשים ומילוי SPF", shekels(price))
                     if discount > 0, let benefit = model.currentBenefit {
-                        row("הטבת השלב (\(benefit.title))", "−\(shekels(discount))").foregroundStyle(Theme.sageText)
+                        row("הטבת השלב הנוכחי (\(benefit.title))", "−\(shekels(discount))").foregroundStyle(Theme.sageText)
                     }
                     Divider()
                     row("לתשלום", shekels(price - discount)).fontWeight(.semibold)
                 }
                 .font(.dewy(14))
                 .dewyCard()
+
+                if let next = model.nextStage {
+                    Text("ההטבה של שלב ה\(next.name) (\(next.reward.title)) נפתחת כשהחבילה מגיעה, וחלה על כל מה שתקני בשלב הזה.")
+                        .captionStyle()
+                }
 
                 Label("כל תשובה מדייקת את ההמלצות הבאות שלך.", systemImage: "sparkles")
                     .font(.dewy(12))

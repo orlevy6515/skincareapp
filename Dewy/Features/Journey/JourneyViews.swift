@@ -336,7 +336,9 @@ struct ReorderCard: View {
     var title = "כדאי להזמין שוב"
     /// In the profile the card stays, and says when the next product runs out.
     var showsWhenEmpty = false
-    @State private var added: Set<String> = []
+
+    /// Read from the cart itself, so every copy of this card agrees.
+    private func inCart(_ p: Product) -> Bool { model.cart.contains { $0.product.id == p.id } }
 
     var body: some View {
         let list = model.reorderList
@@ -366,15 +368,14 @@ struct ReorderCard: View {
                             ProgressView(value: supply.percentLeft).tint(supply.daysLeft <= 5 ? Theme.rose : Theme.aurora[1])
                             Text(supply.note).font(.dewy(11)).foregroundStyle(supply.daysLeft <= 5 ? Theme.rose : Theme.muted)
                         }
-                        Button(added.contains(supply.product.id) ? "בסל ✓" : "לסל · \(shekels(supply.product.price))") {
+                        Button(inCart(supply.product) ? "בסל ✓" : "לסל · \(shekels(supply.product.price))") {
                             model.addToCart(supply.product)
-                            added.insert(supply.product.id)
                         }
                         .font(.dewy(12, .medium))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 10).padding(.vertical, 6)
-                        .background(Capsule().fill(added.contains(supply.product.id) ? Theme.sageDeep : Theme.ink))
-                        .disabled(added.contains(supply.product.id))
+                        .background(Capsule().fill(inCart(supply.product) ? Theme.sageDeep : Theme.ink))
+                        .disabled(inCart(supply.product))
                     }
                 }
                 Text("החישוב: גודל האריזה, כמה יוצא בכל שימוש, כמה פעמים בשבוע, והימים שבאמת סימנת שגרה. נזכיר כ־\(Supply.reorderWithinDays) ימים לפני שנגמר.")
