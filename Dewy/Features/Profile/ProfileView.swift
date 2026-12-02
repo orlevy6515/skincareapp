@@ -265,6 +265,7 @@ struct PublicProfileView: View {
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var confirmReset = false
+    @State private var confirmSimulation = false
     @State private var language = "עברית"
 
     private func time(_ hour: KeyPath<ReminderSettings, Int>, _ minute: KeyPath<ReminderSettings, Int>,
@@ -333,6 +334,13 @@ struct SettingsView: View {
                     .foregroundStyle(Theme.muted)
             }
             Section {
+                Button("סימולציה מחדש מיצירת חשבון") { confirmSimulation = true }
+            } header: {
+                Text("סימולציה")
+            } footer: {
+                Text("מוחק הכול ומתחיל מהמסך הראשון: יצירת חשבון, סריקה ושאלון, כמו משתמשת חדשה.")
+            }
+            Section {
                 Button("התחלה מחדש עם נתוני הדגמה", role: .destructive) { confirmReset = true }
                 Text("גרסה 0.1 · נתוני הדגמה").captionStyle()
             }
@@ -342,6 +350,12 @@ struct SettingsView: View {
             Button("ביטול", role: .cancel) {}
         } message: {
             Text("התשובות, הסריקה והסל יימחקו ונחזור לנתוני ההדגמה.")
+        }
+        .alert("להתחיל סימולציה מחדש?", isPresented: $confirmSimulation) {
+            Button("להתחיל מיצירת חשבון") { withAnimation { model.restartSimulation() } }
+            Button("ביטול", role: .cancel) {}
+        } message: {
+            Text("החשבון, התשובות, הסריקות והסל יימחקו, והאפליקציה תיפתח ממסך יצירת החשבון.")
         }
         .tint(Theme.sageDeep)
         .navigationTitle("הגדרות")

@@ -35,6 +35,34 @@ final class AppModel {
     var hasScanned = false
     var quizIndex = 0
 
+    // Account: created on first launch. Demo only: kept on the phone, no server, the password is never stored.
+    var hasAccount = false
+    var accountEmail: String?
+
+    func createAccount(name: String, email: String) {
+        profileName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        accountEmail = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let local = accountEmail?.split(separator: "@").first.map(String.init) ?? ""
+        if !local.isEmpty { profileHandle = local.lowercased() }
+        save()
+    }
+
+    /// End of the first-launch flow: into the app, on the account page.
+    func completeOnboarding() {
+        hasAccount = true
+        selectedTab = .profile
+        markProfileUpdated(by: "סריקה ושאלון")
+        save()
+    }
+
+    /// For testing: wipe everything and start again from account creation.
+    func restartSimulation() {
+        resetDemo()
+        hasAccount = false
+        accountEmail = nil
+        save()
+    }
+
     // Profile (edited by the person; the demo name until then)
     var profileName: String?
     var profileHandle: String?
@@ -141,6 +169,8 @@ final class AppModel {
         profileName = s.profileName
         profileHandle = s.profileHandle
         profileBio = s.profileBio
+        hasAccount = s.hasAccount ?? false
+        accountEmail = s.accountEmail
         rollover()
     }
 
@@ -158,7 +188,8 @@ final class AppModel {
             supplyStart: supplyStart, pendingPackage: pendingPackage,
             profileUpdatedAt: profileUpdatedAt, profileUpdatedBy: profileUpdatedBy, scans: scans,
             stageRoutines: stageRoutines, levelUpSnoozed: levelUpSnoozed, levelUpPostponed: levelUpPostponed,
-            profileName: profileName, profileHandle: profileHandle, profileBio: profileBio))
+            profileName: profileName, profileHandle: profileHandle, profileBio: profileBio,
+            hasAccount: hasAccount, accountEmail: accountEmail))
     }
 
     /// Back to the demo data, for testing from scratch.

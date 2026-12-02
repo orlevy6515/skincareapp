@@ -49,7 +49,13 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            MainTabView()
+            if model.hasAccount {
+                MainTabView()
+                    .transition(.opacity)
+            } else {
+                OnboardingView()
+                    .transition(.opacity)
+            }
             if showSplash {
                 SplashView {
                     withAnimation(.easeOut(duration: 0.4)) { showSplash = false }

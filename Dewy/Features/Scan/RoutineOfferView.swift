@@ -5,6 +5,8 @@ import SwiftUI
 struct RoutineOfferView: View {
     @Environment(AppModel.self) private var model
     var onDone: () -> Void
+    /// Set in the first-launch flow: lets the person look around before buying.
+    var onSkip: (() -> Void)? = nil
 
     @State private var part: Daypart = .morning
     @State private var stageIndex = 0
@@ -105,6 +107,10 @@ struct RoutineOfferView: View {
 
                 Button("רכישת השלב · \(shekels(total))") { showCheckout = true }
                     .buttonStyle(.dewyPrimary)
+                if let onSkip {
+                    Button("לא עכשיו, להמשיך לחשבון") { onSkip() }
+                        .buttonStyle(.dewySecondary)
+                }
             }
             .padding(16)
         }
