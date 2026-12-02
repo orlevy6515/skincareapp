@@ -197,9 +197,11 @@ struct CaptureView: View {
                     CameraPreview(session: camera.session)
                         .clipShape(RoundedRectangle(cornerRadius: 28))
                         .environment(\.layoutDirection, .leftToRight)
+                    // Green when the face is placed well; the shutter works either way.
                     Ellipse()
-                        .stroke(ready ? Color(hex: 0x9CC3A8) : .white.opacity(0.9),
-                                style: StrokeStyle(lineWidth: ready ? 3 : 2, dash: ready ? [] : [6, 5]))
+                        .stroke(ready ? Color(hex: 0x34C759) : .white.opacity(0.9),
+                                style: StrokeStyle(lineWidth: ready ? 4 : 2, dash: ready ? [] : [6, 5]))
+                        .shadow(color: ready ? Color(hex: 0x34C759).opacity(0.6) : .clear, radius: 8)
                         .padding(.horizontal, 56)
                         .padding(.vertical, 48)
                         .animation(.easeOut(duration: 0.2), value: ready)
@@ -241,9 +243,15 @@ struct CaptureView: View {
 
             Spacer(minLength: 0)
             if camera.status != .noCamera && camera.status != .denied {
-                Button(ready ? "צילום" : "ממתינים לתנאים טובים...") { shoot() }
+                Button("צילום") { shoot() }
                     .buttonStyle(.dewyPrimary)
-                    .disabled(!ready || analyzing)
+                    .disabled(camera.status == .starting || analyzing)
+                    .sensoryFeedback(.selection, trigger: ready) { _, isReady in isReady }
+                if !ready && camera.status != .starting {
+                    Text("אפשר לצלם כבר עכשיו. כשהמסגרת ירוקה, הניתוח מדויק יותר.")
+                        .font(.dewy(12)).foregroundStyle(Theme.muted)
+                        .multilineTextAlignment(.center)
+                }
             }
             if camera.status == .noCamera {
                 Button("להמשיך עם תוצאת הדגמה") { useDemo() }

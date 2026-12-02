@@ -3,7 +3,7 @@ import AVFoundation
 import Vision
 
 /// Front camera with live quality checks: one face, straight, centred, at the right distance, in even light.
-/// Capture is only enabled when every check passes, because every later measurement depends on it.
+/// The checks guide the person and turn the frame green; the shutter works either way.
 @Observable
 final class CameraModel: NSObject {
     enum Status: Equatable {
@@ -103,17 +103,18 @@ final class CameraModel: NSObject {
         if faces.count > 1 { return .issue("רק פנים אחד בתמונה") }
 
         let bb = face.boundingBox
-        if bb.width < 0.38 { return .issue("קרבי את הטלפון לפנים") }
-        if bb.width > 0.82 { return .issue("הרחיקי מעט את הטלפון") }
-        if abs(bb.midX - 0.5) > 0.15 || abs(bb.midY - 0.5) > 0.18 { return .issue("מרכזי את הפנים בתוך המסגרת") }
-        if let yaw = face.yaw?.doubleValue, abs(yaw) > 0.3 { return .issue("הביטי ישר למצלמה") }
-        if let roll = face.roll?.doubleValue, abs(roll) > 0.25 { return .issue("ישרי את הראש") }
+        // Tolerant on purpose: these only decide when the frame turns green.
+        if bb.width < 0.3 { return .issue("קרבי את הטלפון לפנים") }
+        if bb.width > 0.88 { return .issue("הרחיקי מעט את הטלפון") }
+        if abs(bb.midX - 0.5) > 0.2 || abs(bb.midY - 0.5) > 0.22 { return .issue("מרכזי את הפנים בתוך המסגרת") }
+        if let yaw = face.yaw?.doubleValue, abs(yaw) > 0.4 { return .issue("הביטי ישר למצלמה") }
+        if let roll = face.roll?.doubleValue, abs(roll) > 0.35 { return .issue("ישרי את הראש") }
 
         let (left, right) = Self.luma(pixel, face: bb)
         let light = (left + right) / 2
-        if light < 0.28 { return .issue("חשוך מדי. עמדי מול חלון או מנורה") }
-        if light > 0.88 { return .issue("יותר מדי אור. התרחקי מאור ישיר") }
-        if abs(left - right) > 0.2 { return .issue("האור לא אחיד. פני אל מקור האור") }
+        if light < 0.2 { return .issue("חשוך מדי. עמדי מול חלון או מנורה") }
+        if light > 0.92 { return .issue("יותר מדי אור. התרחקי מאור ישיר") }
+        if abs(left - right) > 0.25 { return .issue("האור לא אחיד. פני אל מקור האור") }
         return .ready
     }
 
