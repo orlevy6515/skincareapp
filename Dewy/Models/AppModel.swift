@@ -120,6 +120,7 @@ final class AppModel {
     /// Back to the demo data, for testing from scratch.
     func resetDemo() {
         StateStore.clear()
+        PhotoStore.deleteAll()
         stages = Mock.stages
         currentStageIndex = 2
         dayInStage = 18
@@ -380,8 +381,9 @@ final class AppModel {
 
     /// The first scan, from the scan flow: the baseline later scans compare against.
     func recordFirstScan(_ analysis: FaceAnalysis) {
+        for old in scans where old.stageID == nil { if let file = old.photoFile { PhotoStore.delete(file) } }
         scans.removeAll { $0.stageID == nil }
-        scans.append(ScanRecord(analysis, stageID: nil))
+        scans.append(ScanRecord(analysis, stageID: nil, keepPhoto: hasConsented))
         save()
     }
 
@@ -402,12 +404,12 @@ final class AppModel {
 
     /// Between stages: a new scan updates the skin profile before the next stage is built.
     /// Without a photo (the simulator) a demo follow-up stands in.
-    func recordStageScan(_ analysis: FaceAnalysis?) {
+    func recordStageScan(_ analysis: FaceAnalysis?, keepPhoto: Bool) {
         let stageID = currentStage.id
         let previous = scans.last { $0.stageID != stageID }
         let record: ScanRecord
         if let analysis {
-            record = ScanRecord(analysis, stageID: stageID)
+            record = ScanRecord(analysis, stageID: stageID, keepPhoto: keepPhoto)
             quiz.apply(analysis)
         } else {
             record = (previous ?? Mock.demoScans[0]).demoFollowUp(stageID: stageID)
@@ -418,6 +420,7 @@ final class AppModel {
                 if quiz.severity[sign.concernID] != nil || s >= 2 { quiz.severity[sign.concernID] = s > 0 ? s : nil }
             }
         }
+        for old in scans where old.stageID == stageID { if let file = old.photoFile { PhotoStore.delete(file) } }
         scans.removeAll { $0.stageID == stageID }
         scans.append(record)
         markProfileUpdated(by: "סריקת פנים")

@@ -137,6 +137,7 @@ struct StageCompleteView: View {
     @State private var nextFocus: ConcernGroup?
     @State private var shareImage: Image?
     @State private var scanSkipped = false
+    @State private var keepPhoto = true
 
     private let improvementOptions = ["פחות אדמומיות", "עור זוהר יותר", "פחות פצעונים", "נקבוביות קטנות", "גוון אחיד", "פחות שומני", "פחות יובש"]
 
@@ -189,7 +190,7 @@ struct StageCompleteView: View {
     private var scanStep: some View {
         VStack(alignment: .leading, spacing: 12) {
             GuruCard(title: "סריקת פנים לפני השלב הבא",
-                     text: "צילום אחד, ואנחנו משווים אותו לסריקה הקודמת: אדמומיות, פצעונים, כתמים, ברק ומרקם. מה שהסריקה מודדת מדייק את השלב הבא, יחד עם השאלון הקצר שאחריה.")
+                     text: "צילום אחד, ואנחנו משווים אותו לסריקה הקודמת: אדמומיות, פצעונים, כתמים, ברק ומרקם. מה שהסריקה מודדת מדייק את השלב הבא, יחד עם השאלון הקצר שאחריה. התמונה נכנסת למפת ההתקדמות שלך, לפני ואחרי.")
             VStack(alignment: .leading, spacing: 6) {
                 Label("באותו מקום ובאותה תאורה כמו בפעם הקודמת, כדי שההשוואה תהיה הוגנת", systemImage: "sun.max")
                 Label("פנים נקיות, בלי איפור ובלי קרם", systemImage: "drop")
@@ -201,9 +202,18 @@ struct StageCompleteView: View {
             .foregroundStyle(Theme.muted)
             .dewyCard()
 
+            Toggle(isOn: $keepPhoto) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("לשמור את התמונה להשוואת לפני ואחרי").font(.dewy(14))
+                    Text("נשמרת רק בטלפון שלך, מוצפנת, ולא מתפרסמת").captionStyle()
+                }
+            }
+            .tint(Theme.iris)
+            .dewyCard()
+
             NavigationLink {
                 CaptureView(path: .constant([]), onAnalysis: { analysis in
-                    withAnimation { model.recordStageScan(analysis) }
+                    withAnimation { model.recordStageScan(analysis, keepPhoto: keepPhoto) }
                 })
             } label: {
                 Label("לסריקת הפנים", systemImage: "camera.viewfinder")

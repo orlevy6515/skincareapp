@@ -339,7 +339,7 @@ struct Supply {
 
 // MARK: - Face scans over time
 
-/// The numbers from one face scan, kept to compare stage with stage. The photo itself is never saved.
+/// One face scan, kept to compare stage with stage: the numbers, and the photo's file when the person keeps it.
 struct ScanRecord: Codable, Equatable {
     let date: Date
     /// The stage that was ending when the scan was taken; nil for the first scan.
@@ -349,6 +349,8 @@ struct ScanRecord: Codable, Equatable {
     let skinScore: Int
     /// A made-up follow-up for devices without a camera (the simulator).
     var isDemo: Bool? = nil
+    /// The face photo in PhotoStore, private on the phone.
+    var photoFile: String? = nil
 
     init(date: Date = .now, stageID: Int?, metrics: [String: Double], skinScore: Int? = nil, isDemo: Bool? = nil) {
         self.date = date
@@ -358,10 +360,18 @@ struct ScanRecord: Codable, Equatable {
         self.isDemo = isDemo
     }
 
-    init(_ analysis: FaceAnalysis, stageID: Int?) {
+    init(_ analysis: FaceAnalysis, stageID: Int?, keepPhoto: Bool) {
         self.init(stageID: stageID,
                   metrics: Dictionary(analysis.metrics.map { ($0.id, $0.value) }, uniquingKeysWith: { a, _ in a }),
                   skinScore: analysis.skinScore)
+        if keepPhoto { photoFile = PhotoStore.save(analysis.image) }
+    }
+
+    /// Where the scan sits on the journey.
+    func title(in stages: [Stage]) -> String {
+        guard let stageID else { return "התחלה" }
+        if let stage = stages.first(where: { $0.id == stageID }) { return "סוף שלב ה\(stage.name)" }
+        return "סוף שלב \(stageID)"
     }
 
     /// Same formula as FaceAnalyzer: the three most visible signs pull the score down.
