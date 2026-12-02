@@ -119,7 +119,7 @@ enum FaceAnalyzer {
             let lipBox = lips.isEmpty ? CGRect(x: f.midX - 0.18 * fw, y: f.minY + 0.75 * fh, width: 0.36 * fw, height: 0.1 * fh) : Self.box(lips)
 
             forehead = CGRect(x: f.minX + 0.25 * fw, y: browTop - 0.17 * fh, width: 0.5 * fw, height: 0.12 * fh)
-            nose = noseBox.insetBy(dx: noseBox.width * 0.15, dy: 0)
+            self.nose = noseBox.insetBy(dx: noseBox.width * 0.15, dy: 0)
             func cheek(_ eye: CGRect) -> CGRect {
                 let top = eye.maxY + 0.07 * fh
                 return CGRect(x: eye.minX, y: top, width: eye.width, height: max(0.05 * fh, noseBox.maxY - top))
