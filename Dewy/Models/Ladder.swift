@@ -80,8 +80,9 @@ enum ActiveFamily: String, Codable, CaseIterable, Identifiable {
     }
 
     /// Sensitive skin or rosacea: lower caps, and vitamin C only as a gentle derivative.
+    /// "Sometimes irritated at first, then fine" is ordinary adjustment, not sensitive skin.
     static func isSensitive(_ q: QuizAnswers) -> Bool {
-        Recommender.profile(q).sensitive || q.conditions.contains("רוזציאה") || (q.severity["rosacea"] ?? 0) > 0
+        Recommender.profile(q).verySensitive || q.conditions.contains("רוזציאה") || (q.severity["rosacea"] ?? 0) > 0
     }
 
     /// A damaged barrier pauses every ladder: no level-ups until it has recovered.
