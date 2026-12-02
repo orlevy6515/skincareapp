@@ -47,11 +47,9 @@ struct RoutineOfferView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 if let stage {
-                    Text("שלב \(stage.id) מתוך \(program.count) · \(stage.name) · \(stage.weeks) שבועות").captionStyle()
+                    Text("שלב \(stage.id) · \(stage.name) · \(stage.weeks) שבועות").captionStyle()
                 }
-                Text(stageIndex == 0 ? "השגרה המומלצת לך" : "תצוגה מקדימה: שלב \(stageIndex + 1)").font(.dewy(26, .semibold))
-
-                timeline
+                Text("השגרה המומלצת לך").font(.dewy(26, .semibold))
 
                 if let stage {
                     Label(stage.goal + " " + basis, systemImage: "sparkles")
@@ -100,14 +98,13 @@ struct RoutineOfferView: View {
                 Text("ההמלצות הן הכוונה קוסמטית בלבד ואינן ייעוץ רפואי. מומלץ לבצע בדיקת רגישות לפני שימוש במוצר חדש. המחירים משוערים.")
                     .font(.dewy(11)).foregroundStyle(Theme.muted)
 
-                if stageIndex == 0 {
-                    Button("רכישת שלב 1 · \(shekels(total))") { showCheckout = true }
-                        .buttonStyle(.dewyPrimary)
-                } else {
-                    Text("השלב הזה ייפתח אחרי שתסיימי את השלב הקודם. המוצרים יכולים להשתנות לפי ההתקדמות שלך.").captionStyle()
-                    Button("חזרה לשלב 1") { withAnimation { stageIndex = 0; chosen = [:] } }
-                        .buttonStyle(.dewySecondary)
-                }
+                // Only the stage being bought. The next one is built after a short re-fit questionnaire.
+                Label("בסוף השלב נעשה שאלון התאמה קצר, ולפיו נבנה את השלב הבא. ככה כל שלב מותאם למה שהעור צריך אז.", systemImage: "arrow.triangle.2.circlepath")
+                    .font(.dewy(12))
+                    .foregroundStyle(Theme.muted)
+
+                Button("רכישת השלב · \(shekels(total))") { showCheckout = true }
+                    .buttonStyle(.dewyPrimary)
             }
             .padding(16)
         }
@@ -136,29 +133,6 @@ struct RoutineOfferView: View {
     private var basis: String {
         let ranked = model.quiz.ranking.map(\.rawValue)
         return ranked.isEmpty ? "" : "לפי סדר העדיפות שלך: " + ranked.joined(separator: " ← ")
-    }
-
-    private var timeline: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(Array(program.enumerated()), id: \.element.id) { i, stage in
-                    Button {
-                        withAnimation { stageIndex = i; chosen = [:] }
-                    } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("\(stage.id). \(stage.name)").font(.dewy(12, .semibold))
-                            Text("\(stage.weeks) שב׳ · \(shekels(i == stageIndex ? total : stage.price))").font(.dewy(10.5)).foregroundStyle(Theme.muted)
-                        }
-                        .padding(.horizontal, 10).padding(.vertical, 7)
-                        .background(RoundedRectangle(cornerRadius: 10).fill(i == stageIndex ? Theme.stone : .white))
-                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(i == stageIndex ? Theme.ink : Theme.line, lineWidth: i == stageIndex ? 1 : Theme.hairline))
-                        .foregroundStyle(Theme.ink)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(1)
-        }
     }
 
     private func stepCard(_ step: RoutineStep, original: RoutineStep, number: Int) -> some View {

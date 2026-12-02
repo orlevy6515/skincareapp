@@ -131,6 +131,10 @@ struct StageCompleteView: View {
     @Environment(AppModel.self) private var model
     @State private var change: StageCheckIn.Change?
     @State private var improvements: Set<String> = []
+    @State private var feel = ""
+    @State private var reaction = ""
+    @State private var lifeChange = "שום דבר לא השתנה"
+    @State private var nextFocus: ConcernGroup?
     @State private var shareImage: Image?
 
     private let improvementOptions = ["פחות אדמומיות", "עור זוהר יותר", "פחות פצעונים", "נקבוביות קטנות", "גוון אחיד", "פחות שומני", "פחות יובש"]
@@ -178,26 +182,20 @@ struct StageCompleteView: View {
         }
     }
 
-    // Check-in: how the skin looks now compared with the start of the stage.
+    // Re-fit questionnaire between stages: characterise the skin again, so the next stage fits what it needs now.
     private var checkInForm: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("איך העור עכשיו, לעומת תחילת השלב?").font(.dewy(16, .semibold))
+            GuruCard(title: "שאלון התאמה לפני השלב הבא",
+                     text: "העור השתנה במהלך השלב. כמה שאלות קצרות, ולפיהן נבנה את השלב הבא מחדש.")
+
+            SubTitle("1. איך העור עכשיו, לעומת תחילת השלב?")
             VStack(spacing: 6) {
                 ForEach(StageCheckIn.Change.allCases.reversed(), id: \.self) { option in
-                    let on = change == option
-                    Button { change = option } label: {
-                        Text(option.title)
-                            .font(.dewy(15, on ? .semibold : .regular))
-                            .foregroundStyle(on ? Color.white : Theme.ink)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 12)
-                            .background(Capsule().fill(on ? Theme.iris : Theme.card))
-                            .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
+                    pill(option.title, on: change == option) { change = option }
                 }
             }
-            Text("מה השתפר? (לא חובה)").font(.dewy(14, .semibold)).padding(.top, 4)
+
+            SubTitle("2. מה השתפר? (לא חובה)")
             FlowLayout {
                 ForEach(improvementOptions, id: \.self) { option in
                     ToggleChip(title: option, isOn: Binding(
@@ -205,16 +203,71 @@ struct StageCompleteView: View {
                         set: { on in if on { improvements.insert(option) } else { improvements.remove(option) } }))
                 }
             }
-            Button("להמשך") {
+
+            SubTitle("3. איך העור מרגיש שעה אחרי ניקוי?")
+            SingleChoice(options: ["מתוח ויבש", "נוח, לפעמים קצת יבש", "רגיל, בלי תחושה מיוחדת", "שומני באזור T עד הצהריים", "שומני בכל הפנים"],
+                         selection: $feel)
+
+            SubTitle("4. איך העור הגיב לחומרים הפעילים בשלב הזה?")
+            SingleChoice(options: ["רגישה מאוד, נוטה לפצעונים או לגירוי", "לפעמים מגורה בהתחלה, אבל מסתדרת", "מסתגלת בקלות למוצרים חדשים", "סובלת הכל, אף פעם לא מגיבה"],
+                         selection: $reaction)
+
+            let options = focusOptions
+            if !options.isEmpty {
+                SubTitle("5. על מה הכי חשוב לך לעבוד עכשיו?")
+                FlowLayout {
+                    ForEach(options) { group in
+                        Button { nextFocus = group } label: {
+                            Chip(title: group.rawValue, kind: nextFocus == group ? .selected : .plain, systemImage: group.icon)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+
+            SubTitle("\(options.isEmpty ? 5 : 6). השתנה משהו מאז הסריקה?")
+            SingleChoice(options: ["שום דבר לא השתנה", "בהריון", "מניקה", "מנסה להיכנס להריון", "כבר לא בהריון ולא מניקה"],
+                         selection: $lifeChange, columns: 2)
+
+            Button("לבניית השלב הבא") {
                 guard let change else { return }
                 withAnimation {
-                    model.recordCheckIn(StageCheckIn(stageID: model.currentStage.id, change: change,
-                                                     improvements: improvementOptions.filter { improvements.contains($0) }))
+                    model.applyRefit(StageCheckIn(stageID: model.currentStage.id, change: change,
+                                                  improvements: improvementOptions.filter { improvements.contains($0) }),
+                                     feel: feel, reaction: reaction, nextFocus: nextFocus, lifeChange: lifeChange)
                 }
             }
             .buttonStyle(.dewyPrimary)
             .disabled(change == nil)
         }
+        .onAppear {
+            if feel.isEmpty { feel = model.quiz.feelAfterCleansing }
+            if reaction.isEmpty { reaction = model.quiz.reactionToActives }
+            if nextFocus == nil { nextFocus = model.nextStage?.focus }
+        }
+    }
+
+    /// Areas the next stage could work on: what's left of the person's ranking first, then the rest.
+    private var focusOptions: [ConcernGroup] {
+        guard let next = model.nextStage, next.name != "תחזוקה" else { return [] }
+        let done = Set(model.stages.prefix(model.currentStageIndex + 1).compactMap(\.focus))
+        let ranked = model.quiz.ranking.filter { !done.contains($0) }
+        let planned = model.stages.dropFirst(model.currentStageIndex + 1).compactMap(\.focus).filter { !done.contains($0) }
+        var seen = Set<ConcernGroup>()
+        return (ranked + planned + ConcernGroup.allCases).filter { seen.insert($0).inserted }
+    }
+
+    private func pill(_ title: String, on: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.dewy(15, on ? .semibold : .regular))
+                .foregroundStyle(on ? Color.white : Theme.ink)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
+                .background(Capsule().fill(on ? Theme.iris : Theme.card))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
     }
 
     // Ready: the guru explains, the next package builds on this one.

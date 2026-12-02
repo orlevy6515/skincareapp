@@ -323,6 +323,38 @@ final class AppModel {
         save()
     }
 
+    /// Between stages: the answers update the skin profile, and the next stage can change focus.
+    func applyRefit(_ checkIn: StageCheckIn, feel: String, reaction: String, nextFocus: ConcernGroup?, lifeChange: String) {
+        recordCheckIn(checkIn)
+        if !feel.isEmpty { quiz.feelAfterCleansing = feel }
+        if !reaction.isEmpty { quiz.reactionToActives = reaction }
+        switch lifeChange {
+        case "בהריון", "מניקה", "מנסה להיכנס להריון": quiz.pregnancy = lifeChange
+        case "כבר לא בהריון ולא מניקה": quiz.pregnancy = "לא"
+        default: break
+        }
+        let i = currentStageIndex + 1
+        if let focus = nextFocus, stages.indices.contains(i), stages[i].focus != focus, stages[i].name != "תחזוקה" {
+            if let j = stages.indices.first(where: { $0 > i && stages[$0].focus == focus && stages[$0].name != "תחזוקה" }) {
+                // The chosen area was planned later: bring it forward, keep each slot's benefit.
+                let a = stages[i], b = stages[j]
+                stages[i] = Stage(id: a.id, name: b.name, weeks: b.weeks, goal: b.goal, status: a.status, reward: a.reward, price: b.price, focus: b.focus)
+                stages[j] = Stage(id: b.id, name: a.name, weeks: a.weeks, goal: a.goal, status: b.status, reward: b.reward, price: a.price, focus: a.focus)
+            } else {
+                let a = stages[i]
+                stages[i] = Stage(id: a.id, name: Program.name(focus), weeks: max(4, a.weeks), goal: Program.goal(focus),
+                                  status: a.status, reward: a.reward, price: a.price, focus: focus)
+            }
+            // Keep the ranking in step, so later stages and reasons follow the new priority.
+            quiz.ranking.removeAll { $0 == focus }
+            let done = stages.prefix(i).compactMap(\.focus)
+            let insertAt = quiz.ranking.firstIndex { !done.contains($0) } ?? quiz.ranking.count
+            quiz.ranking.insert(focus, at: insertAt)
+        }
+        syncLadders()
+        save()
+    }
+
     var currentCheckIn: StageCheckIn? { checkIns.first { $0.stageID == currentStage.id } }
 
     // MARK: Dose ladders
