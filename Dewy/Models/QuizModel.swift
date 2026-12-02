@@ -133,7 +133,8 @@ final class QuizAnswers {
 
     var routineStyle = "שגרה מאוזנת"
     var minutes = "5–10 דקות"
-    var budget = 300.0
+    /// No budget question any more: the routine is built from fit, not a price cap.
+    var budget = 100_000.0
     var fragranceFree = true
 
     /// Results of the on-device photo analysis, when a real photo was taken.

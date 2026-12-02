@@ -99,7 +99,7 @@ extension QuizAnswers {
         reactionToActives = s.reactionToActives; reactedTo = s.reactedTo; allergies = s.allergies
         currentProducts = s.currentProducts; prescriptions = s.prescriptions; pregnancy = s.pregnancy; conditions = s.conditions
         city = s.city; localEnvironment = s.localEnvironment; sunHabit = s.sunHabit; water = s.water; sleep = s.sleep; makeup = s.makeup
-        routineStyle = s.routineStyle; minutes = s.minutes; budget = s.budget; fragranceFree = s.fragranceFree
+        routineStyle = s.routineStyle; minutes = s.minutes; fragranceFree = s.fragranceFree
         savedFindings = s.scannedFindings?.map {
             AIFinding(concernID: $0.concernID, region: $0.region, severity: $0.severity, confidence: $0.confidence)
         }

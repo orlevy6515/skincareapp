@@ -236,15 +236,6 @@ struct QuizStepView: View {
             OptionCard(title: "מינימליסטית", subtitle: "ניקוי, טיפול אחד, קרם והגנה", icon: "3.circle", isSelected: quiz.routineStyle == "מינימליסטית") { quiz.routineStyle = "מינימליסטית" }
             OptionCard(title: "שגרה מאוזנת", subtitle: "4–5 שלבים, בוקר וערב", icon: "5.circle", isSelected: quiz.routineStyle == "שגרה מאוזנת") { quiz.routineStyle = "שגרה מאוזנת" }
             OptionCard(title: "טקס מלא", subtitle: "7 שלבים ויותר, בסגנון קוריאני", icon: "7.circle", isSelected: quiz.routineStyle == "טקס מלא") { quiz.routineStyle = "טקס מלא" }
-            SubTitle("תקציב לשלב (4–8 שבועות)")
-            Slider(value: $quiz.budget, in: 150...700, step: 10).tint(Theme.iris)
-            HStack {
-                Text("₪150").captionStyle()
-                Spacer()
-                Text("עד \(shekels(Int(quiz.budget)))").font(.dewy(15, .semibold)).monospacedDigit()
-                Spacer()
-                Text("₪700").captionStyle()
-            }
             Toggle("רק מוצרים בלי בישום", isOn: $quiz.fragranceFree).tint(Theme.sageDeep)
 
         }
@@ -826,7 +817,6 @@ struct QuizSummaryView: View {
                     Chip(title: "UV \(quiz.cityClimate.uv)", systemImage: "sun.max")
                     Chip(title: "זיהום \(quiz.cityClimate.pollution.title)", systemImage: "aqi.medium")
                     Chip(title: quiz.routineStyle)
-                    Chip(title: "עד \(shekels(Int(quiz.budget)))")
                     if quiz.fragranceFree { Chip(title: "בלי בישום") }
                     ForEach(Array(quiz.reactedTo.filter { $0 != "לא ידוע לי" }).sorted(), id: \.self) { Chip(title: "בלי \($0)") }
                 }

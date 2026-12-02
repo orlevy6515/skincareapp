@@ -73,7 +73,7 @@ struct RoutineOfferView: View {
                 .pickerStyle(.segmented)
 
                 HStack(alignment: .firstTextBaseline) {
-                    Text("\(steps.count) שלבים · תקציב עד \(shekels(Int(model.quiz.budget)))").captionStyle()
+                    Text("\(steps.count) שלבים").captionStyle()
                     Spacer()
                     Text("סה״כ לשלב ").captionStyle()
                     Text(shekels(total)).font(.dewy(18, .medium)).monospacedDigit()
