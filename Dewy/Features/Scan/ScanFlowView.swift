@@ -174,7 +174,11 @@ struct CheckRow: View {
 /// Real front camera with live checks. Without a camera (the Simulator) a photo can come from the gallery.
 struct CaptureView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
     @Binding var path: [ScanStep]
+    /// Set for the scan between stages: hands the result back (nil for the demo result) and closes,
+    /// instead of moving on to the first-scan questionnaire.
+    var onAnalysis: ((FaceAnalysis?) -> Void)? = nil
     @State private var camera = CameraModel()
     @State private var analyzing = false
     @State private var errorText: String?
@@ -319,7 +323,14 @@ struct CaptureView: View {
         errorText = nil
         do {
             let analysis = try await FaceAnalyzer.analyze(image)
+            if let onAnalysis {
+                analyzing = false
+                onAnalysis(analysis)
+                dismiss()
+                return
+            }
             model.quiz.apply(analysis)
+            model.recordFirstScan(analysis)
             if analysis.suggestedSkinType != "רגיל" { model.quiz.skinType = analysis.suggestedSkinType }
             model.hasScanned = true
             analyzing = false
@@ -334,6 +345,11 @@ struct CaptureView: View {
     }
 
     private func useDemo() {
+        if let onAnalysis {
+            onAnalysis(nil)
+            dismiss()
+            return
+        }
         model.quiz.photoAnalysis = nil
         model.hasScanned = true
         path.append(.analysis)

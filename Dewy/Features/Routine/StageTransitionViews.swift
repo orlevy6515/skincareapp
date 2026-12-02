@@ -136,6 +136,7 @@ struct StageCompleteView: View {
     @State private var lifeChange = "שום דבר לא השתנה"
     @State private var nextFocus: ConcernGroup?
     @State private var shareImage: Image?
+    @State private var scanSkipped = false
 
     private let improvementOptions = ["פחות אדמומיות", "עור זוהר יותר", "פחות פצעונים", "נקבוביות קטנות", "גוון אחיד", "פחות שומני", "פחות יובש"]
 
@@ -163,6 +164,8 @@ struct StageCompleteView: View {
                     notReady(readiness)
                 } else if let checkIn = model.currentCheckIn {
                     ready(readiness, checkIn: checkIn)
+                } else if model.stageScan == nil && !scanSkipped {
+                    scanStep
                 } else {
                     checkInForm
                 }
@@ -182,11 +185,47 @@ struct StageCompleteView: View {
         }
     }
 
+    // Face scan between stages: measured numbers next to the answers, so the next stage is more precise.
+    private var scanStep: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            GuruCard(title: "סריקת פנים לפני השלב הבא",
+                     text: "צילום אחד, ואנחנו משווים אותו לסריקה הקודמת: אדמומיות, פצעונים, כתמים, ברק ומרקם. מה שהסריקה מודדת מדייק את השלב הבא, יחד עם השאלון הקצר שאחריה.")
+            VStack(alignment: .leading, spacing: 6) {
+                Label("באותו מקום ובאותה תאורה כמו בפעם הקודמת, כדי שההשוואה תהיה הוגנת", systemImage: "sun.max")
+                Label("פנים נקיות, בלי איפור ובלי קרם", systemImage: "drop")
+                if let last = model.scans.last {
+                    Label("הסריקה הקודמת: לפני \(DayKey.daysBetween(last.date, .now)) ימים", systemImage: "calendar")
+                }
+            }
+            .font(.dewy(13))
+            .foregroundStyle(Theme.muted)
+            .dewyCard()
+
+            NavigationLink {
+                CaptureView(path: .constant([]), onAnalysis: { analysis in
+                    withAnimation { model.recordStageScan(analysis) }
+                })
+            } label: {
+                Label("לסריקת הפנים", systemImage: "camera.viewfinder")
+            }
+            .buttonStyle(.dewyPrimary)
+
+            Button("לדלג, רק שאלון") { withAnimation { scanSkipped = true } }
+                .buttonStyle(.dewySecondary)
+        }
+    }
+
     // Re-fit questionnaire between stages: characterise the skin again, so the next stage fits what it needs now.
     private var checkInForm: some View {
         VStack(alignment: .leading, spacing: 12) {
+            let changes = model.scanChanges
             GuruCard(title: "שאלון התאמה לפני השלב הבא",
-                     text: "העור השתנה במהלך השלב. כמה שאלות קצרות, ולפיהן נבנה את השלב הבא מחדש.")
+                     text: changes.isEmpty
+                        ? "העור השתנה במהלך השלב. כמה שאלות קצרות, ולפיהן נבנה את השלב הבא מחדש."
+                        : "הסריקה נשמרה ועדכנה את פרופיל העור. עכשיו כמה שאלות קצרות על מה שהמצלמה לא רואה.")
+            if let before = model.previousScan, let after = model.stageScan {
+                ScanCompareCard(before: before, after: after)
+            }
 
             SubTitle("1. איך העור עכשיו, לעומת תחילת השלב?")
             VStack(spacing: 6) {
@@ -215,6 +254,10 @@ struct StageCompleteView: View {
             let options = focusOptions
             if !options.isEmpty {
                 SubTitle("5. על מה הכי חשוב לך לעבוד עכשיו?")
+                if let suggested = model.scanSuggestedFocus, options.contains(suggested) {
+                    Label("לפי הסריקה, \(suggested.rawValue) הכי בולט עכשיו", systemImage: "camera.viewfinder")
+                        .font(.dewy(12)).foregroundStyle(Theme.sageText)
+                }
                 FlowLayout {
                     ForEach(options) { group in
                         Button { nextFocus = group } label: {
@@ -243,7 +286,16 @@ struct StageCompleteView: View {
         .onAppear {
             if feel.isEmpty { feel = model.quiz.feelAfterCleansing }
             if reaction.isEmpty { reaction = model.quiz.reactionToActives }
-            if nextFocus == nil { nextFocus = model.nextStage?.focus }
+            if nextFocus == nil {
+                let suggested = model.scanSuggestedFocus
+                nextFocus = suggested.flatMap { focusOptions.contains($0) ? $0 : nil } ?? model.nextStage?.focus
+            }
+            // What the scan measured as better starts ticked; the person can untick it.
+            if improvements.isEmpty {
+                for change in model.scanChanges where change.improved && improvementOptions.contains(change.sign.improvement) {
+                    improvements.insert(change.sign.improvement)
+                }
+            }
         }
     }
 
@@ -274,7 +326,10 @@ struct StageCompleteView: View {
     @ViewBuilder
     private func ready(_ readiness: Readiness, checkIn: StageCheckIn) -> some View {
         let stage = model.currentStage
-        GuruCard(title: "מה השתנה", text: Guru.whatChanged(stage: stage, checkIn: checkIn, readiness: readiness))
+        GuruCard(title: "מה השתנה", text: Guru.whatChanged(stage: stage, checkIn: checkIn, readiness: readiness, scan: model.scanChanges))
+        if let before = model.previousScan, let after = model.stageScan {
+            ScanCompareCard(before: before, after: after)
+        }
 
         if let shareImage {
             ShareLink(item: shareImage, preview: SharePreview("סיימתי את שלב ה\(stage.name)", image: shareImage)) {

@@ -76,6 +76,14 @@ enum Mock {
     }
 
     /// Demo: the stage 3 bottles were opened 17 days ago, the sunscreen and cleanser earlier, so the sunscreen is running low.
+    /// The first scan, at the start of the program.
+    static var demoScans: [ScanRecord] {
+        let start = Calendar.current.date(byAdding: .day, value: -56, to: .now) ?? .now
+        return [ScanRecord(date: start, stageID: nil, metrics: [
+            "redness": 0.55, "redSpots": 0.3, "darkSpots": 0.48, "shine": 0.5, "texture": 0.42, "darkCircles": 0.35,
+        ])]
+    }
+
     static var demoSupplyStart: [String: Date] {
         func ago(_ days: Int) -> Date { Calendar.current.date(byAdding: .day, value: -days, to: .now) ?? .now }
         var out: [String: Date] = [:]

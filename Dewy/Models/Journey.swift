@@ -232,7 +232,7 @@ enum Guru {
     }
 
     /// What changed during the stage that just ended, from the person's check-in and their record.
-    static func whatChanged(stage: Stage, checkIn: StageCheckIn?, readiness: Readiness) -> String {
+    static func whatChanged(stage: Stage, checkIn: StageCheckIn?, readiness: Readiness, scan: [ScanChange] = []) -> String {
         var parts: [String] = []
         switch checkIn?.change {
         case .muchBetter: parts.append("העור הגיב מצוין לשלב ה\(stage.name).")
@@ -243,6 +243,11 @@ enum Guru {
         }
         if let improvements = checkIn?.improvements, !improvements.isEmpty {
             parts.append("סימנת: " + improvements.joined(separator: ", ") + ".")
+        }
+        let better = scan.filter(\.improved)
+        if let best = better.first {
+            let more = better.count > 1 ? ", ועוד \(better.count - 1) מדדים השתפרו" : ""
+            parts.append("בסריקה: ירידה של \(best.percent)% ב\(best.sign.title)\(more).")
         }
         parts.append("התמדת ב־\(readiness.adherencePercent)% מהימים במשך \(readiness.dayInStage) ימים\(readiness.kept ? ", ולכן אפשר לסמוך על התוצאה." : ".")")
         if readiness.calm { parts.append("לא הייתה תגובה חזקה בשבועיים האחרונים, סימן שהמחסום יציב.") }
@@ -329,5 +334,97 @@ struct Supply {
             return 7
         }
         return 7 * Double((inMorning ? 1 : 0) + (inEvening ? 1 : 0))
+    }
+}
+
+// MARK: - Face scans over time
+
+/// The numbers from one face scan, kept to compare stage with stage. The photo itself is never saved.
+struct ScanRecord: Codable, Equatable {
+    let date: Date
+    /// The stage that was ending when the scan was taken; nil for the first scan.
+    let stageID: Int?
+    /// Metric id to 0...1, higher means more visible (see FaceAnalyzer).
+    let metrics: [String: Double]
+    let skinScore: Int
+    /// A made-up follow-up for devices without a camera (the simulator).
+    var isDemo: Bool? = nil
+
+    init(date: Date = .now, stageID: Int?, metrics: [String: Double], skinScore: Int? = nil, isDemo: Bool? = nil) {
+        self.date = date
+        self.stageID = stageID
+        self.metrics = metrics
+        self.skinScore = skinScore ?? Self.score(metrics)
+        self.isDemo = isDemo
+    }
+
+    init(_ analysis: FaceAnalysis, stageID: Int?) {
+        self.init(stageID: stageID,
+                  metrics: Dictionary(analysis.metrics.map { ($0.id, $0.value) }, uniquingKeysWith: { a, _ in a }),
+                  skinScore: analysis.skinScore)
+    }
+
+    /// Same formula as FaceAnalyzer: the three most visible signs pull the score down.
+    static func score(_ metrics: [String: Double]) -> Int {
+        let top = metrics.values.sorted(by: >).prefix(3)
+        let s = Int((100 - 45 * top.reduce(0, +) / Double(max(top.count, 1))).rounded())
+        return min(98, max(40, s))
+    }
+
+    struct Sign {
+        let id: String
+        let title: String
+        /// The concern this sign stands for in the questionnaire.
+        let concernID: String
+        let group: ConcernGroup
+        /// The chip in the re-fit questionnaire that this sign backs up.
+        let improvement: String
+    }
+
+    static let signs: [Sign] = [
+        Sign(id: "redness", title: "אדמומיות", concernID: "redness", group: .redness, improvement: "פחות אדמומיות"),
+        Sign(id: "redSpots", title: "פצעונים אדומים", concernID: "acne_inflammatory", group: .acne, improvement: "פחות פצעונים"),
+        Sign(id: "darkSpots", title: "כתמים כהים", concernID: "pih", group: .pigment, improvement: "גוון אחיד"),
+        Sign(id: "shine", title: "ברק ושומניות", concernID: "oiliness", group: .hydration, improvement: "פחות שומני"),
+        Sign(id: "texture", title: "מרקם ונקבוביות", concernID: "enlarged_pores", group: .texture, improvement: "נקבוביות קטנות"),
+        Sign(id: "darkCircles", title: "עיגולים כהים", concernID: "dark_circles", group: .eyes, improvement: ""),
+    ]
+
+    /// Same thresholds as FaceAnalyzer findings: 1 mild, 2 moderate, 3 marked.
+    static func severity(_ value: Double) -> Int { value >= 0.75 ? 3 : value >= 0.55 ? 2 : value >= 0.35 ? 1 : 0 }
+
+    /// A follow-up for the simulator: the signs the routine works on went down a little.
+    func demoFollowUp(stageID: Int) -> ScanRecord {
+        let factor: [String: Double] = ["redness": 0.7, "redSpots": 0.75, "darkSpots": 0.9, "shine": 0.85, "texture": 0.95, "darkCircles": 1]
+        var next: [String: Double] = [:]
+        for (id, value) in metrics { next[id] = (value * (factor[id] ?? 1) * 100).rounded() / 100 }
+        return ScanRecord(stageID: stageID, metrics: next, isDemo: true)
+    }
+}
+
+/// One sign, before and after.
+struct ScanChange: Identifiable {
+    let sign: ScanRecord.Sign
+    let before: Double
+    let after: Double
+    var id: String { sign.id }
+    /// Percent better (positive) or worse (negative). Every sign is better when it is lower.
+    var percent: Int { before > 0.01 ? Int(((before - after) / before * 100).rounded()) : 0 }
+    var improved: Bool { percent >= 8 }
+    var worse: Bool { percent <= -8 }
+
+    var label: String {
+        if improved { return "השתפר ב־\(percent)%" }
+        if worse { return "החמיר ב־\(-percent)%" }
+        return "ללא שינוי"
+    }
+
+    /// Two scans side by side, the biggest improvement first.
+    static func between(_ before: ScanRecord, _ after: ScanRecord) -> [ScanChange] {
+        ScanRecord.signs.compactMap { sign in
+            guard let a = before.metrics[sign.id], let b = after.metrics[sign.id] else { return nil }
+            return ScanChange(sign: sign, before: a, after: b)
+        }
+        .sorted { $0.percent > $1.percent }
     }
 }

@@ -624,6 +624,15 @@ struct SkinProfileCard: View {
                 Text("השתפר: " + improved.prefix(3).joined(separator: ", "))
                     .font(.dewy(12)).foregroundStyle(Theme.muted).lineLimit(2)
             }
+
+            if let last = model.scans.last, let first = model.scans.first {
+                let gain = last.skinScore - first.skinScore
+                Label(model.scans.count > 1 && gain != 0
+                      ? "ציון עור \(last.skinScore) · \(gain > 0 ? "עלה" : "ירד") ב־\(abs(gain)) מאז הסריקה הראשונה"
+                      : "ציון עור \(last.skinScore) · לפי הסריקה האחרונה",
+                      systemImage: "camera.viewfinder")
+                    .font(.dewy(12)).foregroundStyle(Theme.muted)
+            }
         }
         .dewyCard()
     }
@@ -633,5 +642,61 @@ struct SkinProfileCard: View {
             Image(systemName: icon).font(.dewy(11)).foregroundStyle(color)
             Text(text).font(.dewy(12))
         }
+    }
+}
+
+// MARK: - Scan comparison
+
+/// Two face scans side by side: the skin score and every sign, before and now.
+struct ScanCompareCard: View {
+    let before: ScanRecord
+    let after: ScanRecord
+
+    var body: some View {
+        let changes = ScanChange.between(before, after)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("השוואת סריקות").font(.dewy(15, .semibold))
+                    Text("\(DayKey.daysBetween(before.date, after.date)) ימים בין הסריקות").captionStyle()
+                }
+                Spacer()
+                HStack(spacing: 6) {
+                    Text("\(before.skinScore)").foregroundStyle(Theme.muted)
+                    Image(systemName: "arrow.forward").font(.dewy(11)).foregroundStyle(Theme.faint)
+                    Text("\(after.skinScore)").font(.dewy(20, .semibold))
+                }
+                .monospacedDigit()
+            }
+            Text("ציון עור, לפני ועכשיו").captionStyle()
+
+            ForEach(changes) { change in
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text(change.sign.title).font(.dewy(13))
+                        Spacer()
+                        Text(change.label)
+                            .font(.dewy(12, .medium))
+                            .foregroundStyle(change.improved ? Theme.sageText : change.worse ? Theme.rose : Theme.muted)
+                    }
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Theme.stone)
+                            Capsule().fill(Theme.faint.opacity(0.5))
+                                .frame(width: geo.size.width * min(1, change.before))
+                            Capsule().fill(change.worse ? Theme.rose : Theme.iris)
+                                .frame(width: geo.size.width * min(1, change.after))
+                        }
+                    }
+                    .frame(height: 6)
+                }
+            }
+
+            Text(after.isDemo == true
+                 ? "תוצאת הדגמה: אין מצלמה במכשיר הזה. הפס הבהיר הוא הסריקה הקודמת, הצבעוני הוא עכשיו."
+                 : "הפס הבהיר הוא הסריקה הקודמת, הצבעוני הוא עכשיו. פס קצר יותר הוא פחות נראה לעין.")
+                .font(.dewy(11)).foregroundStyle(Theme.muted)
+        }
+        .dewyCard()
     }
 }

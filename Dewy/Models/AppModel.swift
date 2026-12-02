@@ -53,6 +53,8 @@ final class AppModel {
     /// When the skin profile last changed, and from where (the scan, a re-fit questionnaire).
     var profileUpdatedAt: Date?
     var profileUpdatedBy: String?
+    /// Face scan numbers over time: the first scan, then one at the end of each stage.
+    var scans: [ScanRecord] = Mock.demoScans
     /// When each product in use was opened, for the reorder estimate.
     var supplyStart: [String: Date] = Mock.demoSupplyStart
     /// Products in the package that is on its way; they start counting when it arrives.
@@ -96,6 +98,7 @@ final class AppModel {
         pendingPackage = s.pendingPackage ?? []
         profileUpdatedAt = s.profileUpdatedAt
         profileUpdatedBy = s.profileUpdatedBy
+        scans = s.scans ?? scans
         rollover()
     }
 
@@ -111,7 +114,7 @@ final class AppModel {
             lastActiveAt: lastActiveAt, lastOpenedDay: lastOpenedDay, perfectWeeks: perfectWeeks,
             pointsAwarded: pointsAwarded, sharesProgress: sharesProgress, disliked: disliked, ladders: ladders,
             supplyStart: supplyStart, pendingPackage: pendingPackage,
-            profileUpdatedAt: profileUpdatedAt, profileUpdatedBy: profileUpdatedBy))
+            profileUpdatedAt: profileUpdatedAt, profileUpdatedBy: profileUpdatedBy, scans: scans))
     }
 
     /// Back to the demo data, for testing from scratch.
@@ -145,6 +148,7 @@ final class AppModel {
         pendingPackage = []
         profileUpdatedAt = nil
         profileUpdatedBy = nil
+        scans = Mock.demoScans
         expiredPoints = nil
         selectedTab = .home
     }
@@ -371,6 +375,63 @@ final class AppModel {
     }
 
     var currentCheckIn: StageCheckIn? { checkIns.first { $0.stageID == currentStage.id } }
+
+    // MARK: Face scans
+
+    /// The first scan, from the scan flow: the baseline later scans compare against.
+    func recordFirstScan(_ analysis: FaceAnalysis) {
+        scans.removeAll { $0.stageID == nil }
+        scans.append(ScanRecord(analysis, stageID: nil))
+        save()
+    }
+
+    /// The scan at the end of this stage, if one was taken.
+    var stageScan: ScanRecord? { scans.last { $0.stageID == currentStage.id } }
+
+    /// The scan before this stage's one, to compare against.
+    var previousScan: ScanRecord? {
+        guard let current = stageScan, let i = scans.lastIndex(of: current) else { return scans.last }
+        return scans[..<i].last
+    }
+
+    /// Sign by sign, from the previous scan to this stage's.
+    var scanChanges: [ScanChange] {
+        guard let before = previousScan, let after = stageScan else { return [] }
+        return ScanChange.between(before, after)
+    }
+
+    /// Between stages: a new scan updates the skin profile before the next stage is built.
+    /// Without a photo (the simulator) a demo follow-up stands in.
+    func recordStageScan(_ analysis: FaceAnalysis?) {
+        let stageID = currentStage.id
+        let previous = scans.last { $0.stageID != stageID }
+        let record: ScanRecord
+        if let analysis {
+            record = ScanRecord(analysis, stageID: stageID)
+            quiz.apply(analysis)
+        } else {
+            record = (previous ?? Mock.demoScans[0]).demoFollowUp(stageID: stageID)
+            for sign in ScanRecord.signs {
+                guard let value = record.metrics[sign.id] else { continue }
+                // Update what was already marked; add a new concern only when it is clearly visible.
+                let s = ScanRecord.severity(value)
+                if quiz.severity[sign.concernID] != nil || s >= 2 { quiz.severity[sign.concernID] = s > 0 ? s : nil }
+            }
+        }
+        scans.removeAll { $0.stageID == stageID }
+        scans.append(record)
+        markProfileUpdated(by: "סריקת פנים")
+    }
+
+    /// The area the latest scan shows most, when it is clearly visible.
+    var scanSuggestedFocus: ConcernGroup? {
+        guard let scan = stageScan else { return nil }
+        let top = ScanRecord.signs
+            .compactMap { sign in scan.metrics[sign.id].map { (group: sign.group, value: $0) } }
+            .max { $0.value < $1.value }
+        guard let top, top.value >= 0.4 else { return nil }
+        return top.group
+    }
 
     // MARK: Dose ladders
 
