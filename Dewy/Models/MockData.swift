@@ -46,6 +46,42 @@ enum Mock {
         RoutineStep(id: "e4", slot: "קרם", product: centellaCream, amount: "שכבה נדיבה יותר בערב"),
     ]
 
+    /// The routines of the demo's finished stages (איזון, הרגעה), for the map.
+    static var demoStageRoutines: [Int: StageRoutine] {
+        let supple = Catalog.product("klairs-supple-toner")
+        let heartleafAmpoule = Catalog.product("anua-heartleaf-80-ampoule")
+        let wash = "כמות של אפונה, לעסות דקה ולשטוף"
+        let pat = "לטפוח בכפות הידיים עד ספיגה"
+        return [
+            1: StageRoutine(
+                morning: [
+                    RoutineStep(id: "s1m1", slot: "ניקוי", product: riceCleanser, amount: wash),
+                    RoutineStep(id: "s1m2", slot: "טונר", product: supple, amount: pat),
+                    RoutineStep(id: "s1m3", slot: "קרם", product: gelCream, amount: "שכבה דקה"),
+                    RoutineStep(id: "s1m4", slot: "SPF", product: spf, amount: "2 אצבעות, אחרון תמיד"),
+                ],
+                evening: [
+                    RoutineStep(id: "s1e1", slot: "ניקוי", product: riceCleanser, amount: wash),
+                    RoutineStep(id: "s1e2", slot: "טונר", product: supple, amount: pat),
+                    RoutineStep(id: "s1e3", slot: "קרם", product: gelCream, amount: "שכבה דקה"),
+                ]),
+            2: StageRoutine(
+                morning: [
+                    RoutineStep(id: "s2m1", slot: "ניקוי", product: riceCleanser, amount: wash),
+                    RoutineStep(id: "s2m2", slot: "טונר", product: plumToner, amount: pat),
+                    RoutineStep(id: "s2m3", slot: "סרום", product: heartleafAmpoule, amount: "2–3 טיפות"),
+                    RoutineStep(id: "s2m4", slot: "קרם", product: centellaCream, amount: "שכבה דקה, כולל צוואר"),
+                    RoutineStep(id: "s2m5", slot: "SPF", product: spf, amount: "2 אצבעות, אחרון תמיד"),
+                ],
+                evening: [
+                    RoutineStep(id: "s2e1", slot: "ניקוי", product: riceCleanser, amount: wash),
+                    RoutineStep(id: "s2e2", slot: "טונר", product: plumToner, amount: pat),
+                    RoutineStep(id: "s2e3", slot: "סרום", product: heartleafAmpoule, amount: "2–3 טיפות"),
+                    RoutineStep(id: "s2e4", slot: "קרם", product: centellaCream, amount: "שכבה נדיבה יותר בערב"),
+                ]),
+        ]
+    }
+
     // MARK: Program
 
     static let stages: [Stage] = [

@@ -72,6 +72,14 @@ struct RoutineStep: Identifiable, Hashable, Codable {
     var reason: String? = nil
 }
 
+/// The routine a stage was done with, kept when the next stage starts.
+struct StageRoutine: Codable, Equatable {
+    var morning: [RoutineStep]
+    var evening: [RoutineStep]
+
+    var productIDs: Set<String> { Set((morning + evening).map(\.product.id)) }
+}
+
 struct Alternative: Identifiable, Hashable, Codable {
     var id: String { product.id }
     let product: Product

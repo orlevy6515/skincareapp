@@ -55,6 +55,8 @@ final class AppModel {
     var profileUpdatedBy: String?
     /// Face scan numbers over time: the first scan, then one at the end of each stage.
     var scans: [ScanRecord] = Mock.demoScans
+    /// The routine of every finished stage, by stage id, for the map.
+    var stageRoutines: [Int: StageRoutine] = Mock.demoStageRoutines
     /// When each product in use was opened, for the reorder estimate.
     var supplyStart: [String: Date] = Mock.demoSupplyStart
     /// Products in the package that is on its way; they start counting when it arrives.
@@ -99,6 +101,7 @@ final class AppModel {
         profileUpdatedAt = s.profileUpdatedAt
         profileUpdatedBy = s.profileUpdatedBy
         scans = s.scans ?? scans
+        stageRoutines = s.stageRoutines ?? stageRoutines
         rollover()
     }
 
@@ -114,7 +117,8 @@ final class AppModel {
             lastActiveAt: lastActiveAt, lastOpenedDay: lastOpenedDay, perfectWeeks: perfectWeeks,
             pointsAwarded: pointsAwarded, sharesProgress: sharesProgress, disliked: disliked, ladders: ladders,
             supplyStart: supplyStart, pendingPackage: pendingPackage,
-            profileUpdatedAt: profileUpdatedAt, profileUpdatedBy: profileUpdatedBy, scans: scans))
+            profileUpdatedAt: profileUpdatedAt, profileUpdatedBy: profileUpdatedBy, scans: scans,
+            stageRoutines: stageRoutines))
     }
 
     /// Back to the demo data, for testing from scratch.
@@ -149,6 +153,7 @@ final class AppModel {
         profileUpdatedAt = nil
         profileUpdatedBy = nil
         scans = Mock.demoScans
+        stageRoutines = Mock.demoStageRoutines
         expiredPoints = nil
         selectedTab = .home
     }
@@ -374,6 +379,12 @@ final class AppModel {
         save()
     }
 
+    /// The routine a stage was (or is being) done with; nil for stages not reached yet.
+    func routine(for stage: Stage) -> StageRoutine? {
+        if stage.id == currentStage.id { return StageRoutine(morning: morning, evening: evening) }
+        return stageRoutines[stage.id]
+    }
+
     /// The week of the current stage, never past its last week (an extension adds weeks).
     var currentWeek: Int { min(dayInStage / 7 + 1, max(1, (currentStage.plannedDays + 6) / 7)) }
 
@@ -560,6 +571,7 @@ final class AppModel {
     func purchaseNextStage(routine: Recommender.Routine? = nil, paid: Int? = nil, disliked newlyDisliked: Set<String> = []) {
         guard currentStageIndex + 1 < stages.count else { return }
         disliked.formUnion(newlyDisliked)
+        stageRoutines[currentStage.id] = StageRoutine(morning: morning, evening: evening)
         if let routine {
             morning = routine.morning
             evening = routine.evening
@@ -596,6 +608,7 @@ final class AppModel {
         purchasedAt = .now
         pendingPackage = Set((morning + evening).map(\.product.id))
         ladders = [:]
+        stageRoutines = [:]
         syncLadders()
         save()
     }

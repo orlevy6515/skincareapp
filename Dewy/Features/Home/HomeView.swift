@@ -48,7 +48,8 @@ struct HomeView: View {
             .sheet(isPresented: $showIrritation) { IrritationSheet() }
             .sheet(item: $selectedStage) { stage in
                 StageDetailSheet(stage: stage)
-                    .presentationDetents([.medium])
+                    .presentationDetents(stage.status == .locked ? [.medium] : [.medium, .large])
+                    .presentationDragIndicator(.visible)
             }
         }
     }
@@ -142,6 +143,7 @@ struct StageDetailSheet: View {
     let stage: Stage
 
     var body: some View {
+        ScrollView {
         VStack(alignment: .leading, spacing: 12) {
             Text("שלב \(stage.id)").captionStyle()
             Text(stage.name).font(Theme.display(28))
@@ -153,19 +155,67 @@ struct StageDetailSheet: View {
             switch stage.status {
             case .done(let stars):
                 HStack { Text("הושלם"); StarsView(rating: stars, size: 13) }
+                if let scan = model.scans.last(where: { $0.stageID == stage.id }) {
+                    Label("ציון עור בסוף השלב: \(scan.skinScore)", systemImage: "sparkles")
+                        .font(.dewy(13, .medium)).foregroundStyle(Theme.sageText)
+                }
+                routineSection
             case .current:
                 Text("השלב הנוכחי שלך").foregroundStyle(Theme.sageDeep)
+                routineSection
             case .locked:
                 Text("ייפתח אחרי סיום השלב הקודם, עם 80% התמדה ובלי גירוי חזק ב־14 הימים האחרונים.")
                     .captionStyle()
                 let previous = model.stages.first { $0.id == stage.id - 1 }
                 GuruCard(title: "למה דווקא בסדר הזה?", text: Guru.whyOrder(stage, after: previous))
             }
-            Spacer()
         }
         .padding(24)
         .frame(maxWidth: .infinity, alignment: .leading)
+        }
         .background(Theme.porcelain)
+    }
+
+    /// The routine of this stage: morning and evening, with what carried on to the next stage.
+    @ViewBuilder
+    private var routineSection: some View {
+        if let routine = model.routine(for: stage) {
+            let nextStage = model.stages.first { $0.id == stage.id + 1 }
+            let carriedOn = nextStage.flatMap { model.routine(for: $0)?.productIDs } ?? []
+            let isCurrent = stage.id == model.currentStage.id
+            Text(isCurrent ? "השגרה שלי עכשיו" : "השגרה שלי בשלב הזה")
+                .font(.dewy(17, .semibold))
+                .padding(.top, 6)
+            routineList("בוקר", icon: "sun.max", steps: routine.morning, carriedOn: isCurrent ? [] : carriedOn)
+            routineList("ערב", icon: "moon", steps: routine.evening, carriedOn: isCurrent ? [] : carriedOn)
+            if !isCurrent && !carriedOn.isEmpty, let nextStage {
+                Text("\"ממשיך הלאה\": המוצר נשאר איתך גם בשלב ה\(nextStage.name).").captionStyle()
+            }
+        }
+    }
+
+    private func routineList(_ title: String, icon: String, steps: [RoutineStep], carriedOn: Set<String>) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(title, systemImage: icon).font(.dewy(14, .semibold))
+            ForEach(steps) { step in
+                HStack(spacing: 10) {
+                    ProductTile(product: step.product, size: 40)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(step.slot).captionStyle()
+                        Text(step.product.brand + " · " + step.product.name).font(.dewy(13)).lineLimit(1)
+                    }
+                    Spacer(minLength: 4)
+                    if carriedOn.contains(step.product.id) {
+                        Text("ממשיך הלאה")
+                            .font(.dewy(11, .medium))
+                            .foregroundStyle(Theme.sageText)
+                            .padding(.horizontal, 8).padding(.vertical, 3)
+                            .background(Capsule().fill(Theme.sage))
+                    }
+                }
+            }
+        }
+        .dewyCard(padding: 12)
     }
 }
 
