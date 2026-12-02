@@ -645,58 +645,72 @@ struct SkinProfileCard: View {
     }
 }
 
-// MARK: - Scan comparison
+// MARK: - Skin score
 
-/// Two face scans side by side: the skin score and every sign, before and now.
-struct ScanCompareCard: View {
+/// The new skin score after a scan, and how much it went up: a moment of success, no photos.
+struct SkinScoreCard: View {
     let before: ScanRecord
     let after: ScanRecord
+    /// The very first scan, for "since you started".
+    var first: ScanRecord? = nil
+    @State private var shown: Int?
+    @State private var celebrate = false
+
+    private var gain: Int { after.skinScore - before.skinScore }
 
     var body: some View {
-        let changes = ScanChange.between(before, after)
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("השוואת סריקות").font(.dewy(15, .semibold))
-                    Text("\(DayKey.daysBetween(before.date, after.date)) ימים בין הסריקות").captionStyle()
-                }
-                Spacer()
-                HStack(spacing: 6) {
-                    Text("\(before.skinScore)").foregroundStyle(Theme.muted)
-                    Image(systemName: "arrow.forward").font(.dewy(11)).foregroundStyle(Theme.faint)
-                    Text("\(after.skinScore)").font(.dewy(20, .semibold))
-                }
-                .monospacedDigit()
-            }
-            Text("ציון עור, לפני ועכשיו").captionStyle()
-
-            ForEach(changes) { change in
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text(change.sign.title).font(.dewy(13))
-                        Spacer()
-                        Text(change.label)
-                            .font(.dewy(12, .medium))
-                            .foregroundStyle(change.improved ? Theme.sageText : change.worse ? Theme.rose : Theme.muted)
-                    }
-                    GeometryReader { geo in
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(Theme.stone)
-                            Capsule().fill(Theme.faint.opacity(0.5))
-                                .frame(width: geo.size.width * min(1, change.before))
-                            Capsule().fill(change.worse ? Theme.rose : Theme.iris)
-                                .frame(width: geo.size.width * min(1, change.after))
-                        }
-                    }
-                    .frame(height: 6)
+        let sinceStart = first.map { after.skinScore - $0.skinScore }
+        let best = ScanChange.between(before, after).first { $0.improved }
+        VStack(spacing: 10) {
+            Text(gain > 0 ? "ציון העור שלך עלה!" : gain == 0 ? "ציון העור שלך יציב" : "ציון העור שלך")
+                .font(.dewy(16, .semibold))
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("\(shown ?? before.skinScore)")
+                    .font(Theme.display(54))
+                    .contentTransition(.numericText(value: Double(shown ?? before.skinScore)))
+                if gain > 0 {
+                    Text("+\(gain)")
+                        .font(.dewy(15, .bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10).padding(.vertical, 4)
+                        .background(Capsule().fill(Theme.iris))
+                        .scaleEffect(celebrate ? 1 : 0.4)
+                        .opacity(celebrate ? 1 : 0)
                 }
             }
+            .monospacedDigit()
+            .environment(\.layoutDirection, .leftToRight)
 
-            Text(after.isDemo == true
-                 ? "תוצאת הדגמה: אין מצלמה במכשיר הזה. הפס הבהיר הוא הסריקה הקודמת, הצבעוני הוא עכשיו."
-                 : "הפס הבהיר הוא הסריקה הקודמת, הצבעוני הוא עכשיו. פס קצר יותר הוא פחות נראה לעין.")
-                .font(.dewy(11)).foregroundStyle(Theme.muted)
+            Text(message(sinceStart: sinceStart))
+                .font(.dewy(13))
+                .foregroundStyle(Theme.muted)
+                .multilineTextAlignment(.center)
+            if gain > 0, let best {
+                Label("השיפור הכי גדול: \(best.sign.title)", systemImage: "sparkles")
+                    .font(.dewy(12, .medium))
+                    .foregroundStyle(Theme.sageText)
+            }
+            if after.isDemo == true {
+                Text("תוצאת הדגמה: אין מצלמה במכשיר הזה.").font(.dewy(11)).foregroundStyle(Theme.faint)
+            }
         }
+        .frame(maxWidth: .infinity)
         .dewyCard()
+        .sensoryFeedback(.success, trigger: celebrate) { _, on in on && gain > 0 }
+        .onAppear {
+            guard shown == nil else { return }
+            withAnimation(.easeOut(duration: 0.9).delay(0.3)) { shown = after.skinScore }
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.6).delay(1.1)) { celebrate = true }
+        }
+    }
+
+    private func message(sinceStart: Int?) -> String {
+        if gain > 0 {
+            var text = "מ־\(before.skinScore) ל־\(after.skinScore) מאז הסריקה הקודמת. ההתמדה שלך עובדת."
+            if let sinceStart, sinceStart > gain { text += " מאז שהתחלת: \(sinceStart) נקודות." }
+            return text
+        }
+        if gain == 0 { return "העור שומר על ההישג. לפעמים השינוי מתגלה רק בשלב הבא." }
+        return "ירידה קטנה מאז הסריקה הקודמת. זה קורה כשמכניסים חומרים חדשים, או בתאורה שונה. השלב הבא יותאם לזה."
     }
 }

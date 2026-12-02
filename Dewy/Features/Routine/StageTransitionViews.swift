@@ -189,7 +189,7 @@ struct StageCompleteView: View {
     private var scanStep: some View {
         VStack(alignment: .leading, spacing: 12) {
             GuruCard(title: "סריקת פנים לפני השלב הבא",
-                     text: "צילום אחד, ואנחנו משווים אותו לסריקה הקודמת: אדמומיות, פצעונים, כתמים, ברק ומרקם. מה שהסריקה מודדת מדייק את השלב הבא, יחד עם השאלון הקצר שאחריה.")
+                     text: "צילום אחד, ואנחנו מעדכנים את ציון העור שלך לעומת הסריקה הקודמת. מה שהסריקה מודדת מדייק את השלב הבא, יחד עם השאלון הקצר שאחריה.")
             VStack(alignment: .leading, spacing: 6) {
                 Label("באותו מקום ובאותה תאורה כמו בפעם הקודמת, כדי שההשוואה תהיה הוגנת", systemImage: "sun.max")
                 Label("פנים נקיות, בלי איפור ובלי קרם", systemImage: "drop")
@@ -224,7 +224,7 @@ struct StageCompleteView: View {
                         ? "העור השתנה במהלך השלב. כמה שאלות קצרות, ולפיהן נבנה את השלב הבא מחדש."
                         : "הסריקה נשמרה ועדכנה את פרופיל העור. עכשיו כמה שאלות קצרות על מה שהמצלמה לא רואה.")
             if let before = model.previousScan, let after = model.stageScan {
-                ScanCompareCard(before: before, after: after)
+                SkinScoreCard(before: before, after: after, first: model.scans.first)
             }
 
             SubTitle("1. איך העור עכשיו, לעומת תחילת השלב?")
@@ -326,9 +326,10 @@ struct StageCompleteView: View {
     @ViewBuilder
     private func ready(_ readiness: Readiness, checkIn: StageCheckIn) -> some View {
         let stage = model.currentStage
-        GuruCard(title: "מה השתנה", text: Guru.whatChanged(stage: stage, checkIn: checkIn, readiness: readiness, scan: model.scanChanges))
+        GuruCard(title: "מה השתנה", text: Guru.whatChanged(stage: stage, checkIn: checkIn, readiness: readiness,
+                                                            score: model.previousScan.flatMap { b in model.stageScan.map { (b.skinScore, $0.skinScore) } }))
         if let before = model.previousScan, let after = model.stageScan {
-            ScanCompareCard(before: before, after: after)
+            SkinScoreCard(before: before, after: after, first: model.scans.first)
         }
 
         if let shareImage {

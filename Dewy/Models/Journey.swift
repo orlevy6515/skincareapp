@@ -232,7 +232,7 @@ enum Guru {
     }
 
     /// What changed during the stage that just ended, from the person's check-in and their record.
-    static func whatChanged(stage: Stage, checkIn: StageCheckIn?, readiness: Readiness, scan: [ScanChange] = []) -> String {
+    static func whatChanged(stage: Stage, checkIn: StageCheckIn?, readiness: Readiness, score: (Int, Int)? = nil) -> String {
         var parts: [String] = []
         switch checkIn?.change {
         case .muchBetter: parts.append("העור הגיב מצוין לשלב ה\(stage.name).")
@@ -244,10 +244,8 @@ enum Guru {
         if let improvements = checkIn?.improvements, !improvements.isEmpty {
             parts.append("סימנת: " + improvements.joined(separator: ", ") + ".")
         }
-        let better = scan.filter(\.improved)
-        if let best = better.first {
-            let more = better.count > 1 ? ", ועוד \(better.count - 1) מדדים השתפרו" : ""
-            parts.append("בסריקה: ירידה של \(best.percent)% ב\(best.sign.title)\(more).")
+        if case let (before, after)? = score, after > before {
+            parts.append("ציון העור עלה מ־\(before) ל־\(after).")
         }
         parts.append("התמדת ב־\(readiness.adherencePercent)% מהימים במשך \(readiness.dayInStage) ימים\(readiness.kept ? ", ולכן אפשר לסמוך על התוצאה." : ".")")
         if readiness.calm { parts.append("לא הייתה תגובה חזקה בשבועיים האחרונים, סימן שהמחסום יציב.") }
