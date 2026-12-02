@@ -850,7 +850,7 @@ struct QuizSummaryView: View {
         // Room for the tab bar, so the main button is visible without scrolling past it.
         .safeAreaPadding(.bottom, 80)
         .background(Theme.porcelain)
-        .onAppear { model.save() }
+        .onAppear { model.markProfileUpdated(by: "סריקה ושאלון") }
         .navigationTitle("סיכום")
         .navigationBarTitleDisplayMode(.inline)
     }

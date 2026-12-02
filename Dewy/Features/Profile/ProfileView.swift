@@ -15,6 +15,8 @@ struct ProfileView: View {
                                     ? ["עור \(model.quiz.effectiveSkinType)", model.quiz.sensitivityText, model.quiz.ranking.first?.rawValue].compactMap { $0 }
                                     : nil)
 
+                    SkinProfileCard()
+
                     ReorderCard(title: "מוצרים להזמנה חוזרת", showsWhenEmpty: true)
 
                     ActiveLaddersCard()

@@ -50,6 +50,9 @@ final class AppModel {
     var sharesProgress = true
     var disliked: Set<String> = []
     var ladders: [ActiveFamily: ActiveProgress] = Mock.demoLadders
+    /// When the skin profile last changed, and from where (the scan, a re-fit questionnaire).
+    var profileUpdatedAt: Date?
+    var profileUpdatedBy: String?
     /// When each product in use was opened, for the reorder estimate.
     var supplyStart: [String: Date] = Mock.demoSupplyStart
     /// Products in the package that is on its way; they start counting when it arrives.
@@ -91,6 +94,8 @@ final class AppModel {
         ladders = s.ladders ?? ladders
         supplyStart = s.supplyStart ?? supplyStart
         pendingPackage = s.pendingPackage ?? []
+        profileUpdatedAt = s.profileUpdatedAt
+        profileUpdatedBy = s.profileUpdatedBy
         rollover()
     }
 
@@ -105,7 +110,8 @@ final class AppModel {
             dayLog: dayLog, irritations: irritations, checkIns: checkIns, reminders: reminders,
             lastActiveAt: lastActiveAt, lastOpenedDay: lastOpenedDay, perfectWeeks: perfectWeeks,
             pointsAwarded: pointsAwarded, sharesProgress: sharesProgress, disliked: disliked, ladders: ladders,
-            supplyStart: supplyStart, pendingPackage: pendingPackage))
+            supplyStart: supplyStart, pendingPackage: pendingPackage,
+            profileUpdatedAt: profileUpdatedAt, profileUpdatedBy: profileUpdatedBy))
     }
 
     /// Back to the demo data, for testing from scratch.
@@ -137,6 +143,8 @@ final class AppModel {
         ladders = Mock.demoLadders
         supplyStart = Mock.demoSupplyStart
         pendingPackage = []
+        profileUpdatedAt = nil
+        profileUpdatedBy = nil
         expiredPoints = nil
         selectedTab = .home
     }
@@ -351,7 +359,14 @@ final class AppModel {
             let insertAt = quiz.ranking.firstIndex { !done.contains($0) } ?? quiz.ranking.count
             quiz.ranking.insert(focus, at: insertAt)
         }
+        markProfileUpdated(by: "שאלון התאמה")
         syncLadders()
+        save()
+    }
+
+    func markProfileUpdated(by source: String) {
+        profileUpdatedAt = .now
+        profileUpdatedBy = source
         save()
     }
 

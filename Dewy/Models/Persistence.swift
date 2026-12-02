@@ -33,6 +33,8 @@ struct SavedState: Codable {
     var ladders: [ActiveFamily: ActiveProgress]?
     var supplyStart: [String: Date]?
     var pendingPackage: Set<String>?
+    var profileUpdatedAt: Date?
+    var profileUpdatedBy: String?
 }
 
 struct QuizSnapshot: Codable {

@@ -560,3 +560,92 @@ struct StageShareCard: View {
     }
 }
 
+
+// MARK: - Skin profile
+
+/// The person's skin profile on the profile page. It follows the scan, the questionnaire and every
+/// re-fit between stages, so it always shows what the next stage will be built from.
+struct SkinProfileCard: View {
+    @Environment(AppModel.self) private var model
+
+    private static let dateFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "he_IL")
+        f.dateFormat = "d.M.yyyy"
+        return f
+    }()
+
+    var body: some View {
+        let quiz = model.quiz
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("פרופיל העור שלי").font(.dewy(15, .semibold))
+                Spacer()
+                if let date = model.profileUpdatedAt {
+                    Text("עודכן \(Self.dateFormatter.string(from: date))\(model.profileUpdatedBy.map { " · \($0)" } ?? "")").captionStyle()
+                } else {
+                    Text("נתוני הדגמה").captionStyle()
+                }
+            }
+
+            FlowLayout(spacing: 6) {
+                Chip(title: "עור \(quiz.effectiveSkinType)", kind: .ai)
+                if let sensitivity = quiz.sensitivityText { Chip(title: sensitivity) }
+                Chip(title: quiz.ageBand)
+                Chip(title: quiz.routineStyle)
+                if quiz.fragranceFree { Chip(title: "בלי בישום") }
+            }
+
+            if !quiz.ranking.isEmpty || !model.stages.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("על מה עובדים").font(.dewy(13, .semibold))
+                    ForEach(Array(model.stages.enumerated()), id: \.element.id) { i, stage in
+                        HStack(spacing: 8) {
+                            Image(systemName: i < model.currentStageIndex ? "checkmark.circle.fill" : i == model.currentStageIndex ? "circle.inset.filled" : "circle")
+                                .foregroundStyle(i <= model.currentStageIndex ? Theme.iris : Theme.faint)
+                            Text(stage.name).font(.dewy(13, i == model.currentStageIndex ? .semibold : .regular))
+                            Spacer()
+                            Text(i < model.currentStageIndex ? "הושלם" : i == model.currentStageIndex ? "עכשיו" : "בהמשך")
+                                .font(.dewy(11)).foregroundStyle(Theme.muted)
+                        }
+                    }
+                }
+            }
+
+            let marked = quiz.effectiveGoals.compactMap { id -> String? in
+                guard let c = Taxonomy.concern(id), let level = quiz.severity[id], level > 0 else { return nil }
+                return "\(c.title) (\(SeverityLevel.titles[min(level, 3)]))"
+            }
+            if !marked.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("מה זיהינו").font(.dewy(13, .semibold))
+                    Text(marked.joined(separator: " · ")).font(.dewy(12)).foregroundStyle(Theme.muted)
+                }
+            }
+
+            if let checkIn = model.checkIns.last {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("בשאלון ההתאמה האחרון").font(.dewy(13, .semibold))
+                    Text("העור \(checkIn.change.title) לעומת תחילת השלב"
+                         + (checkIn.improvements.isEmpty ? "." : ": " + checkIn.improvements.joined(separator: ", ") + "."))
+                        .font(.dewy(12)).foregroundStyle(Theme.muted)
+                }
+            }
+
+            ClimateCard(climate: quiz.cityClimate, place: quiz.localEnvironment?.city ?? "ממוצע לישראל")
+
+            let flags = quiz.safetyFlags
+            if !flags.isEmpty {
+                ForEach(flags.indices, id: \.self) { i in
+                    Label(flags[i].text, systemImage: flags[i].icon)
+                        .font(.dewy(12))
+                        .foregroundStyle(Theme.sageText)
+                }
+            }
+
+            Button("לסריקה ועדכון הפרופיל") { model.selectedTab = .scan }
+                .buttonStyle(.dewySecondary)
+        }
+        .dewyCard()
+    }
+}
