@@ -6,7 +6,7 @@ struct StageMapView: View {
     let currentWeek: Int
     var onTap: (Stage) -> Void
 
-    private let rowHeight: CGFloat = 64
+    private let rowHeight: CGFloat = 68
     @State private var pulse = false
 
     var body: some View {
@@ -22,16 +22,18 @@ struct StageMapView: View {
                 }
                 ForEach(Array(stages.enumerated()), id: \.element.id) { index, stage in
                     let p = points[index]
-                    let labelOnLeft = p.x > geo.size.width / 2
+                    let labelOnLeft = p.x < geo.size.width / 2
                     node(for: stage, index: index)
                         .contentShape(Circle())
                         .onTapGesture { onTap(stage) }
                         .position(p)
+                    // Labels sit on the outer side of each node, away from the zig-zag line.
+                    let labelWidth = max(60, labelOnLeft ? p.x - 38 : geo.size.width - p.x - 38)
                     label(for: stage, alignLeading: !labelOnLeft)
-                        .frame(width: geo.size.width / 2 - 50, alignment: labelOnLeft ? .trailing : .leading)
+                        .frame(width: labelWidth, alignment: labelOnLeft ? .trailing : .leading)
                         .contentShape(Rectangle())
                         .onTapGesture { onTap(stage) }
-                        .position(x: labelOnLeft ? p.x - 30 - (geo.size.width / 2 - 50) / 2 : p.x + 30 + (geo.size.width / 2 - 50) / 2,
+                        .position(x: labelOnLeft ? p.x - 30 - labelWidth / 2 : p.x + 30 + labelWidth / 2,
                                   y: p.y)
                 }
             }
@@ -52,7 +54,7 @@ struct StageMapView: View {
 
     private func nodePoints(width: CGFloat) -> [CGPoint] {
         stages.indices.map { i in
-            CGPoint(x: i.isMultiple(of: 2) ? width * 0.66 : width * 0.34,
+            CGPoint(x: i.isMultiple(of: 2) ? width * 0.60 : width * 0.40,
                     y: rowHeight * CGFloat(i) + rowHeight / 2 + 6)
         }
     }
@@ -99,7 +101,7 @@ struct StageMapView: View {
 
     private func label(for stage: Stage, alignLeading: Bool) -> some View {
         VStack(alignment: alignLeading ? .leading : .trailing, spacing: 1) {
-            Text(stage.name).font(.system(size: 13, weight: .bold))
+            Text(stage.name).font(.system(size: 13, weight: .bold)).lineLimit(1).minimumScaleFactor(0.8)
             Group {
                 if stage.status == .current {
                     Text("שבוע \(currentWeek) מתוך \(stage.weeks)")

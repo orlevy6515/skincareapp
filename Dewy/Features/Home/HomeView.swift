@@ -26,6 +26,7 @@ struct HomeView: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
             }
+            .contentMargins(.bottom, 32, for: .scrollContent)
             .background(Theme.porcelain)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Person.self) { person in
