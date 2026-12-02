@@ -28,8 +28,8 @@ struct CreatorStoreView: View {
                     FaceAvatar(index: creator.face, size: 64, ring: true)
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 5) {
-                            Text(creator.name).font(.system(size: 18, weight: .semibold))
-                            Image(systemName: "checkmark.seal.fill").font(.caption)
+                            Text(creator.name).font(.dewy(18, .semibold))
+                            Image(systemName: "checkmark.seal.fill").font(.dewy(12))
                         }
                         Text("יוצרת תוכן טיפוח · \(creator.followers.formatted(.number.notation(.compactName))) עוקבים").captionStyle()
                     }
@@ -40,7 +40,7 @@ struct CreatorStoreView: View {
                     VStack(alignment: .leading, spacing: 1) {
                         Text("קוד הנחה בלעדי").captionStyle()
                         HStack(spacing: 4) {
-                            Text(verbatim: "MAYA10").font(.system(size: 15, weight: .semibold)).tracking(2)
+                            Text(verbatim: "MAYA10").font(.dewy(15, .semibold)).tracking(2)
                             Text("· 10% הנחה").captionStyle()
                         }
                     }
@@ -49,7 +49,7 @@ struct CreatorStoreView: View {
                         UIPasteboard.general.string = "MAYA10"
                         copied = true
                     }
-                    .font(.system(size: 13)).foregroundStyle(.white)
+                    .font(.dewy(13)).foregroundStyle(.white)
                     .padding(.horizontal, 12).padding(.vertical, 6)
                     .background(Capsule().fill(Theme.ink))
                 }
@@ -73,10 +73,10 @@ struct CreatorStoreView: View {
                         ProductTile(product: product, size: 62)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(product.brand).captionStyle()
-                            Text(product.name).font(.system(size: 14, weight: .semibold))
-                            Text("״\(note)״").font(.system(size: 12)).foregroundStyle(Color(hex: 0x5A5550))
+                            Text(product.name).font(.dewy(14, .semibold))
+                            Text("״\(note)״").font(.dewy(12)).foregroundStyle(Color(hex: 0x5A5550))
                             HStack {
-                                Text(shekels(product.price)).font(.system(size: 14, weight: .medium)).monospacedDigit()
+                                Text(shekels(product.price)).font(.dewy(14, .medium)).monospacedDigit()
                                 if let fit = Recommender.fit(product, model.quiz) {
                                     Chip(title: "מתאים לך \(fit)%", kind: .ai)
                                 } else {
@@ -84,7 +84,7 @@ struct CreatorStoreView: View {
                                 }
                                 Spacer()
                                 Button("הוספה לסל") { model.addToCart(product) }
-                                    .font(.system(size: 12))
+                                    .font(.dewy(12))
                                     .foregroundStyle(Theme.ink)
                             }
                         }

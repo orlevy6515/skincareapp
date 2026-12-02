@@ -47,15 +47,15 @@ struct HomeView: View {
                 (Text(greeting + ", ") + Text(Mock.me.name).foregroundStyle(Theme.auroraText))
                     .font(Theme.display(32))
                 Text("שלב \(model.currentStage.id) מתוך \(model.stages.count) · \(model.currentStage.name) · שבוע \(model.dayInStage / 7 + 1)")
-                    .font(.system(size: 14))
+                    .font(.dewy(14))
                     .foregroundStyle(Theme.muted)
             }
             Spacer()
             VStack(spacing: 0) {
                 Text(model.points, format: .number)
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.dewy(15, .medium))
                     .monospacedDigit()
-                Text("נקודות").font(.system(size: 10)).opacity(0.75)
+                Text("נקודות").font(.dewy(10)).opacity(0.75)
             }
             .foregroundStyle(.white)
             .padding(.horizontal, 12)
@@ -83,15 +83,15 @@ struct HomeView: View {
             HStack(spacing: 12) {
                 ProgressRing(progress: Double(model.dayInStage) / Double(model.currentStage.plannedDays))
                     .frame(width: 46, height: 46)
-                    .overlay(Text("\(model.dayInStage)").font(.system(size: 15, weight: .light)).monospacedDigit())
+                    .overlay(Text("\(model.dayInStage)").font(.dewy(15, .light)).monospacedDigit())
                 VStack(alignment: .leading, spacing: 2) {
                     Text("היום: שגרת בוקר \(model.doneCount(for: .morning))/\(model.morning.count) · ערב \(model.doneCount(for: .evening))/\(model.evening.count)")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.dewy(14, .semibold))
                     Text("יום \(model.dayInStage) מתוך \(model.currentStage.plannedDays) · עוד \(model.daysLeft) ימים לסיום השלב")
                         .captionStyle()
                 }
                 Spacer()
-                Image(systemName: "chevron.forward").font(.caption).foregroundStyle(Theme.faint)
+                Image(systemName: "chevron.forward").font(.dewy(12)).foregroundStyle(Theme.faint)
             }
             .foregroundStyle(Theme.ink)
             .dewyCard()
@@ -102,10 +102,10 @@ struct HomeView: View {
     private var followingStrip: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("במעקב").font(.system(size: 15, weight: .semibold))
+                Text("במעקב").font(.dewy(15, .semibold))
                 Spacer()
                 Button("סימון הצלחה") { showSuccess = true }
-                    .font(.footnote)
+                    .font(.dewy(13))
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 14) {
@@ -114,7 +114,7 @@ struct HomeView: View {
                             VStack(spacing: 4) {
                                 FaceAvatar(index: person.face, size: 50, ring: person.streak > 30)
                                 Text(person.name.components(separatedBy: " ").first ?? person.name)
-                                    .font(.caption)
+                                    .font(.dewy(12))
                                     .foregroundStyle(Theme.ink)
                             }
                         }
@@ -196,7 +196,7 @@ struct IrritationSheet: View {
                             .foregroundStyle(Theme.rose)
                     }
                 }
-                .font(.subheadline)
+                .font(.dewy(15))
                 .padding(12)
                 .background(RoundedRectangle(cornerRadius: 12).fill(level < 2 ? Theme.sage : Theme.warm))
                 Spacer()

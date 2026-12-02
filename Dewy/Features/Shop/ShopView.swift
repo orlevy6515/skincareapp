@@ -33,14 +33,14 @@ struct ShopView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
-                        Text("חנות K-beauty").font(.system(size: 26, weight: .semibold))
+                        Text("חנות K-beauty").font(.dewy(26, .semibold))
                         Spacer()
                         Button { showCart = true } label: {
-                            Image(systemName: "bag").font(.title3)
+                            Image(systemName: "bag").font(.dewy(20))
                                 .overlay(alignment: .topLeading) {
                                     if model.cartCount > 0 {
                                         Text("\(model.cartCount)")
-                                            .font(.system(size: 10, weight: .semibold))
+                                            .font(.dewy(10, .semibold))
                                             .foregroundStyle(.white)
                                             .frame(minWidth: 16, minHeight: 16)
                                             .background(Circle().fill(Theme.rose))
@@ -76,11 +76,11 @@ struct ShopView: View {
                         HStack(spacing: 12) {
                             FaceAvatar(index: Mock.maya.face, size: 48, ring: true)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("המועדפים של \(Mock.maya.name)").font(.system(size: 15, weight: .medium))
+                                Text("המועדפים של \(Mock.maya.name)").font(.dewy(15, .medium))
                                 Text("קוד MAYA10 · 10% הנחה").captionStyle()
                             }
                             Spacer()
-                            Image(systemName: "chevron.forward").font(.caption).foregroundStyle(Theme.faint)
+                            Image(systemName: "chevron.forward").font(.dewy(12)).foregroundStyle(Theme.faint)
                         }
                         .padding(12)
                         .foregroundStyle(Theme.ink)
@@ -129,7 +129,7 @@ struct ProductCard: View {
                 .overlay(BottleView(shape: product.shape, color: product.tint, height: 52))
                 .overlay(alignment: .topLeading) {
                     Text(fit.map { "\($0)%" } ?? "לא מומלץ לך")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.dewy(10, .semibold))
                         .padding(.horizontal, 6).padding(.vertical, 2)
                         .foregroundStyle(fit == nil ? Theme.muted : Theme.sageText)
                         .background(Capsule().fill(fit == nil ? Theme.warm : Theme.sage))
@@ -139,7 +139,7 @@ struct ProductCard: View {
                     Button {
                         model.addToCart(product)
                     } label: {
-                        Image(systemName: "plus").font(.system(size: 13, weight: .medium))
+                        Image(systemName: "plus").font(.dewy(13, .medium))
                             .foregroundStyle(.white)
                             .frame(width: 28, height: 28)
                             .background(Circle().fill(Theme.ink))
@@ -148,11 +148,11 @@ struct ProductCard: View {
                     .accessibilityLabel("הוספה לסל")
                 }
             Text(product.brand).captionStyle().padding(.top, 4)
-            Text(product.name).font(.system(size: 13, weight: .semibold)).lineLimit(2, reservesSpace: true)
+            Text(product.name).font(.dewy(13, .semibold)).lineLimit(2, reservesSpace: true)
             HStack {
                 StarsView(rating: product.rating, size: 9)
                 Spacer()
-                Text(shekels(product.price)).font(.system(size: 13, weight: .medium)).monospacedDigit()
+                Text(shekels(product.price)).font(.dewy(13, .medium)).monospacedDigit()
             }
         }
         .padding(8)
@@ -181,7 +181,7 @@ struct ProductDetailView: View {
                     StarsView(rating: product.rating, size: 12)
                     Text("\(product.reviews) ביקורות").captionStyle()
                     Spacer()
-                    Text(shekels(product.price)).font(.system(size: 22, weight: .light)).monospacedDigit()
+                    Text(shekels(product.price)).font(.dewy(22, .light)).monospacedDigit()
                 }
 
                 FlowLayout(spacing: 6) {
@@ -194,14 +194,14 @@ struct ProductDetailView: View {
 
                 if let excluded = Recommender.exclusion(product, model.quiz) {
                     Label("לא מומלץ לך כרגע: \(excluded)", systemImage: "exclamationmark.shield")
-                        .font(.system(size: 13))
+                        .font(.dewy(13))
                         .padding(12)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(RoundedRectangle(cornerRadius: 12).fill(Theme.warm))
                 } else if !product.why.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
-                        Label("למה זה מתאים לך", systemImage: "sparkles").font(.system(size: 14, weight: .semibold))
-                        Text(Recommender.reason(for: product, slot: product.category, q: model.quiz)).font(.subheadline)
+                        Label("למה זה מתאים לך", systemImage: "sparkles").font(.dewy(14, .semibold))
+                        Text(Recommender.reason(for: product, slot: product.category, q: model.quiz)).font(.dewy(15))
                     }
                     .foregroundStyle(Theme.sageText)
                     .padding(12)
@@ -211,13 +211,13 @@ struct ProductDetailView: View {
 
                 if !product.howTo.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("איך משתמשים").font(.system(size: 14, weight: .semibold))
-                        Text(product.howTo).font(.subheadline)
+                        Text("איך משתמשים").font(.dewy(14, .semibold))
+                        Text(product.howTo).font(.dewy(15))
                     }
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("ביקורות מאנשים עם עור כמו שלך").font(.system(size: 14, weight: .semibold))
+                    Text("ביקורות מאנשים עם עור כמו שלך").font(.dewy(14, .semibold))
                     review(face: 2, name: "שירה", skin: "עור מעורב", stars: 5, text: "מרקם קליל, נספג מהר ולא מגרה.")
                     review(face: 3, name: "דנה", skin: "עור רגיש", stars: 4, text: "ראיתי שיפור אחרי שלושה שבועות.")
                 }
@@ -239,9 +239,9 @@ struct ProductDetailView: View {
         HStack(alignment: .top, spacing: 10) {
             FaceAvatar(index: face, size: 32)
             VStack(alignment: .leading, spacing: 2) {
-                HStack { Text(name).font(.system(size: 13, weight: .semibold)); Text("· \(skin)").captionStyle() }
+                HStack { Text(name).font(.dewy(13, .semibold)); Text("· \(skin)").captionStyle() }
                 StarsView(rating: stars, size: 9)
-                Text(text).font(.system(size: 13))
+                Text(text).font(.dewy(13))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -259,7 +259,7 @@ struct CartView: View {
             Group {
                 if model.cart.isEmpty {
                     VStack(spacing: 10) {
-                        Image(systemName: "bag").font(.system(size: 40, weight: .thin))
+                        Image(systemName: "bag").font(.dewy(40, .thin))
                         Text("הסל ריק").font(Theme.display(22))
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -270,7 +270,7 @@ struct CartView: View {
                                 ProductTile(product: line.product, size: 44)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(line.product.brand).captionStyle()
-                                    Text(line.product.name).font(.system(size: 14, weight: .semibold))
+                                    Text(line.product.name).font(.dewy(14, .semibold))
                                     Text("כמות: \(line.quantity)").captionStyle()
                                 }
                                 Spacer()

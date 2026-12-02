@@ -4,6 +4,16 @@ import SwiftUI
 struct DewyApp: App {
     @State private var model = AppModel()
 
+    init() {
+        DewyFonts.register()
+        let title = DewyFonts.uiFont(17, .medium)
+        UINavigationBar.appearance().titleTextAttributes = [.font: title]
+        UINavigationBar.appearance().largeTitleTextAttributes = [.font: DewyFonts.uiFont(32, .medium)]
+        UITabBarItem.appearance().setTitleTextAttributes([.font: DewyFonts.uiFont(10, .medium)], for: .normal)
+        UISegmentedControl.appearance().setTitleTextAttributes([.font: DewyFonts.uiFont(14, .medium)], for: .normal)
+        UIBarButtonItem.appearance().setTitleTextAttributes([.font: DewyFonts.uiFont(16)], for: .normal)
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
@@ -13,6 +23,7 @@ struct DewyApp: App {
                 .environment(\.layoutDirection, .rightToLeft)
                 .preferredColorScheme(.light)
                 .tint(Theme.iris)
+                .font(.dewy(16))
         }
     }
 }
@@ -75,18 +86,12 @@ struct SplashView: View {
             AuroraBackground().ignoresSafeArea()
             VStack(spacing: 22) {
                 GlassTile(corner: 44) {
-                    DropLogo()
-                        .stroke(.white, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
-                        .frame(width: 48, height: 62)
+                    DewyWordmark(size: 46, color: .white)
                         .frame(width: 150, height: 150)
                 }
                 .scaleEffect(shown ? 1 : 0.86)
-                Text(verbatim: "dewy")
-                    .font(.system(size: 34, weight: .medium))
-                    .tracking(1)
-                    .foregroundStyle(.white)
                 Text("טיפוח קוריאני בהתאמה אישית,\nשאפשר לסמוך עליו")
-                    .font(.system(size: 20, weight: .regular))
+                    .font(.dewy(20, .regular))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.white.opacity(0.92))
             }
@@ -96,7 +101,21 @@ struct SplashView: View {
     }
 }
 
-/// The water-drop mark used on the splash screen.
+/// The "dewy" wordmark in a connected script.
+struct DewyWordmark: View {
+    var size: CGFloat = 40
+    var color: Color = Theme.ink
+
+    var body: some View {
+        Text(verbatim: "dewy")
+            .font(.wordmark(size))
+            .foregroundStyle(color)
+            .environment(\.layoutDirection, .leftToRight)
+            .accessibilityLabel("Dewy")
+    }
+}
+
+/// The water-drop mark (kept for small decorative uses).
 struct DropLogo: Shape {
     func path(in rect: CGRect) -> Path {
         let w = rect.width, h = rect.height

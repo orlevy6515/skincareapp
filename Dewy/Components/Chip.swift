@@ -11,10 +11,10 @@ struct Chip: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            if let systemImage { Image(systemName: systemImage).font(.caption2) }
+            if let systemImage { Image(systemName: systemImage).font(.dewy(11)) }
             Text(title)
         }
-        .font(.system(size: 13))
+        .font(.dewy(13))
         .lineLimit(1)
         .padding(.horizontal, 11)
         .padding(.vertical, 6)
@@ -106,7 +106,7 @@ struct StarsView: View {
         HStack(spacing: 1) {
             ForEach(1...5, id: \.self) { i in
                 Image(systemName: "star.fill")
-                    .font(.system(size: size))
+                    .font(.dewy(size))
                     .foregroundStyle(i <= rating ? Theme.ink : Color(hex: 0xE0DBD6))
             }
         }

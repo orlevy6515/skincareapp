@@ -75,7 +75,7 @@ struct StageMapView: View {
                 .overlay(Circle().stroke(Theme.ink, lineWidth: 3).padding(-1.5))
                 .overlay(alignment: .bottomTrailing) {
                     Image(systemName: "checkmark")
-                        .font(.system(size: 8, weight: .bold))
+                        .font(.dewy(8, .bold))
                         .foregroundStyle(.white)
                         .frame(width: 16, height: 16)
                         .background(Circle().fill(Theme.ink))
@@ -91,17 +91,17 @@ struct StageMapView: View {
                     .animation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true), value: pulse)
                 Circle().fill(.white).frame(width: 40, height: 40)
                     .overlay(Circle().stroke(Theme.ink, lineWidth: 3))
-                Text("\(stage.id)").font(.system(size: 14, weight: .light))
+                Text("\(stage.id)").font(.dewy(14, .light))
             }
         case .locked:
             Circle().fill(Theme.track).frame(width: 40, height: 40)
-                .overlay(Text("\(stage.id)").font(.system(size: 14, weight: .light)).foregroundStyle(Theme.faint))
+                .overlay(Text("\(stage.id)").font(.dewy(14, .light)).foregroundStyle(Theme.faint))
         }
     }
 
     private func label(for stage: Stage, alignLeading: Bool) -> some View {
         VStack(alignment: alignLeading ? .leading : .trailing, spacing: 1) {
-            Text(stage.name).font(.system(size: 13, weight: .bold)).lineLimit(1).minimumScaleFactor(0.8)
+            Text(stage.name).font(.dewy(13, .bold)).lineLimit(1).minimumScaleFactor(0.8)
             Group {
                 if stage.status == .current {
                     Text("שבוע \(currentWeek) מתוך \(stage.weeks)")
@@ -109,14 +109,14 @@ struct StageMapView: View {
                     Text("\(stage.weeks) שבועות")
                 }
             }
-            .font(.system(size: 11))
+            .font(.dewy(11))
             .foregroundStyle(Theme.muted)
             switch stage.status {
             case .done(let stars):
                 StarsView(rating: stars, size: 9)
             default:
                 Text("◆ " + stage.reward.title)
-                    .font(.system(size: 10.5))
+                    .font(.dewy(10.5))
                     .foregroundStyle(Theme.sageDeep)
             }
         }

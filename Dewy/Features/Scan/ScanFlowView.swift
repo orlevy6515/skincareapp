@@ -38,13 +38,13 @@ struct ScanIntroView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         GlassTile(corner: 22) {
                             Image(systemName: "viewfinder")
-                                .font(.system(size: 30, weight: .light))
+                                .font(.dewy(30, .light))
                                 .foregroundStyle(.white)
                                 .frame(width: 72, height: 72)
                         }
                         Spacer()
                         Text("סריקת עור חכמה").font(Theme.display(34)).foregroundStyle(.white)
-                        Text("30 שניות · חינם · התמונה נשארת בטלפון").font(.system(size: 15)).foregroundStyle(.white.opacity(0.9))
+                        Text("30 שניות · חינם · התמונה נשארת בטלפון").font(.dewy(15)).foregroundStyle(.white.opacity(0.9))
                     }
                     .padding(22)
                 }
@@ -79,11 +79,11 @@ struct ScanIntroView: View {
     private func bullet(_ icon: String, _ text: String) -> some View {
         HStack(alignment: .center, spacing: 12) {
             Image(systemName: icon)
-                .font(.system(size: 15))
+                .font(.dewy(15))
                 .foregroundStyle(Theme.iris)
                 .frame(width: 36, height: 36)
                 .background(Circle().fill(Theme.sage))
-            Text(text).font(.subheadline)
+            Text(text).font(.dewy(15))
             Spacer(minLength: 0)
         }
         .dewyCard(padding: 12)
@@ -104,9 +104,9 @@ struct ConsentView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text("לפני שמתחילים").font(.system(size: 17, weight: .semibold))
+                Text("לפני שמתחילים").font(.dewy(17, .semibold))
                 Text("הניתוח נעשה על ידי בינה מלאכותית ונועד להמלצות טיפוח קוסמטיות בלבד. הוא אינו אבחנה רפואית ואינו מחליף רופא עור. ניתוח AI עלול להיות לא מדויק. אם את בהריון או מניקה, יש לך מצב עור מאובחן, או תגובה חזקה שנמשכת יותר משבוע, פני לרופא/ה או לרוקח/ת.")
-                    .font(.system(size: 13))
+                    .font(.dewy(13))
                     .foregroundStyle(Color(hex: 0x5A5550))
                     .dewyCard()
 
@@ -118,7 +118,7 @@ struct ConsentView: View {
                     Link("תנאי שימוש", destination: URL(string: "https://example.com/terms")!)
                     Link("מדיניות פרטיות", destination: URL(string: "https://example.com/privacy")!)
                 }
-                .font(.footnote)
+                .font(.dewy(13))
 
                 Button("צילום סלפי") {
                     model.hasConsented = true
@@ -151,10 +151,10 @@ struct CheckRow: View {
                     .fill(isOn ? Theme.iris : .white)
                     .overlay(RoundedRectangle(cornerRadius: 7).stroke(isOn ? Theme.ink : Theme.chipBorder, lineWidth: 1.5))
                     .overlay {
-                        if isOn { Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(.white) }
+                        if isOn { Image(systemName: "checkmark").font(.dewy(12, .bold)).foregroundStyle(.white) }
                     }
                     .frame(width: 22, height: 22)
-                Text(text).font(.system(size: 13)).multilineTextAlignment(.leading)
+                Text(text).font(.dewy(13)).multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
             }
             .foregroundStyle(Theme.ink)
@@ -197,7 +197,7 @@ struct CaptureView: View {
                         .animation(.easeOut(duration: 0.2), value: ready)
                     VStack {
                         Label(camera.status.message, systemImage: ready ? "checkmark.circle.fill" : "viewfinder")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.dewy(13, .semibold))
                             .padding(.horizontal, 12).padding(.vertical, 7)
                             .background(Capsule().fill(.ultraThinMaterial))
                             .padding(.top, 14)
@@ -208,7 +208,7 @@ struct CaptureView: View {
                     RoundedRectangle(cornerRadius: 28).fill(.black.opacity(0.45))
                     VStack(spacing: 10) {
                         ProgressView().tint(.white)
-                        Text("מנתחים את העור...").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                        Text("מנתחים את העור...").font(.dewy(14, .semibold)).foregroundStyle(.white)
                     }
                 }
             }
@@ -223,7 +223,7 @@ struct CaptureView: View {
 
             if let errorText {
                 Text(errorText)
-                    .font(.system(size: 13))
+                    .font(.dewy(13))
                     .foregroundStyle(Theme.rose)
                     .multilineTextAlignment(.center)
             } else {
@@ -266,11 +266,11 @@ struct CaptureView: View {
     private var noCameraPanel: some View {
         VStack(spacing: 12) {
             Image(systemName: camera.status == .denied ? "video.slash" : "camera")
-                .font(.system(size: 40, weight: .ultraLight))
+                .font(.dewy(40, .ultraLight))
             Text(camera.status == .denied
                  ? "כדי לצלם צריך לאשר גישה למצלמה בהגדרות."
                  : "אין כאן מצלמה (למשל בסימולטור). אפשר לבחור תמונת פנים מהגלריה, או להמשיך עם תוצאת הדגמה.")
-                .font(.system(size: 14))
+                .font(.dewy(14))
                 .multilineTextAlignment(.center)
             if camera.status == .denied {
                 Button("לפתיחת ההגדרות") {
@@ -288,10 +288,10 @@ struct CaptureView: View {
 
     private func tip(_ icon: String, _ text: String) -> some View {
         VStack(spacing: 4) {
-            Image(systemName: icon).font(.system(size: 20, weight: .light))
+            Image(systemName: icon).font(.dewy(20, .light))
                 .frame(width: 44, height: 44)
                 .background(Circle().fill(Theme.stone))
-            Text(text).font(.system(size: 11)).foregroundStyle(Theme.muted)
+            Text(text).font(.dewy(11)).foregroundStyle(Theme.muted)
         }
         .frame(maxWidth: .infinity)
     }
@@ -360,7 +360,7 @@ struct AnalysisView: View {
                                 .onTapGesture { selected = f }
                                 .position(x: x, y: y)
                             Text(f.title)
-                                .font(.system(size: 11))
+                                .font(.dewy(11))
                                 .padding(.horizontal, 8).padding(.vertical, 3)
                                 .background(Capsule().fill(.white.opacity(0.92)))
                                 .overlay(Capsule().stroke(f.color, lineWidth: Theme.hairline))
@@ -375,16 +375,16 @@ struct AnalysisView: View {
 
                 if let selected {
                     Text("\(selected.title): ביטחון \(Int(selected.confidence * 100))%. " + (selected.confidence >= 0.7 ? "סומן מראש בשאלון." : "נשאל אותך בשאלון אם זה נכון."))
-                        .font(.footnote)
+                        .font(.dewy(13))
                         .padding(10)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(RoundedRectangle(cornerRadius: 10).fill(Theme.sage))
                 }
 
                 HStack(spacing: 12) {
-                    Text("\(analysis?.skinScore ?? 78)").font(.system(size: 44, weight: .ultraLight))
+                    Text("\(analysis?.skinScore ?? 78)").font(.dewy(44, .ultraLight))
                     VStack(alignment: .leading) {
-                        Text("ציון עור").font(.system(size: 15, weight: .semibold))
+                        Text("ציון עור").font(.dewy(15, .semibold))
                         Text(analysis.map { "נראה כמו עור \($0.suggestedSkinType)" } ?? "תוצאת הדגמה: עור מעורב, רגישות קלה").captionStyle()
                     }
                 }
@@ -401,7 +401,7 @@ struct AnalysisView: View {
                 }
 
                 Text("הניתוח נועד להכוונה קוסמטית בלבד ואינו אבחנה רפואית.")
-                    .font(.system(size: 11)).foregroundStyle(Theme.muted)
+                    .font(.dewy(11)).foregroundStyle(Theme.muted)
 
                 Button("המשך לשאלון") {
                     model.quizIndex = 0
@@ -422,7 +422,7 @@ struct AnalysisView: View {
 
     private func meter(_ title: String, _ value: Int, _ color: Color) -> some View {
         HStack(spacing: 8) {
-            Text(title).font(.system(size: 12)).frame(width: 62, alignment: .leading)
+            Text(title).font(.dewy(12)).frame(width: 62, alignment: .leading)
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule().fill(Theme.track)
@@ -430,7 +430,7 @@ struct AnalysisView: View {
                 }
             }
             .frame(height: 8)
-            Text("\(value)").font(.system(size: 12, weight: .medium)).monospacedDigit().frame(width: 28)
+            Text("\(value)").font(.dewy(12, .medium)).monospacedDigit().frame(width: 28)
         }
     }
 }
@@ -444,8 +444,8 @@ struct PhotoFindingsSummary: View {
             ForEach(analysis.metrics) { m in
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(m.title).font(.system(size: 12, weight: .semibold))
-                        Text(m.region).font(.system(size: 10.5)).foregroundStyle(Theme.muted)
+                        Text(m.title).font(.dewy(12, .semibold))
+                        Text(m.region).font(.dewy(10.5)).foregroundStyle(Theme.muted)
                     }
                     .frame(width: 96, alignment: .leading)
                     GeometryReader { geo in
@@ -456,12 +456,12 @@ struct PhotoFindingsSummary: View {
                         }
                     }
                     .frame(height: 8)
-                    Text(label(m.value)).font(.system(size: 11)).foregroundStyle(Theme.muted).frame(width: 44, alignment: .trailing)
+                    Text(label(m.value)).font(.dewy(11)).foregroundStyle(Theme.muted).frame(width: 44, alignment: .trailing)
                 }
             }
             Text("איכות התמונה: \(Int(analysis.quality * 100))%").captionStyle()
             ForEach(analysis.qualityNotes, id: \.self) { note in
-                Label(note, systemImage: "exclamationmark.circle").font(.system(size: 11.5)).foregroundStyle(Theme.muted)
+                Label(note, systemImage: "exclamationmark.circle").font(.dewy(11.5)).foregroundStyle(Theme.muted)
             }
         }
         .dewyCard(padding: 12)

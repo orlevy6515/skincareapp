@@ -10,17 +10,17 @@ struct ProfileView: View {
                     ProfileHeader(person: Mock.me, isMe: true)
 
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("ההתקדמות שלי").font(.system(size: 15, weight: .semibold))
+                        Text("ההתקדמות שלי").font(.dewy(15, .semibold))
                         ProgressPhotos(face: Mock.me.face)
                         Text("תמונות פנים פרטיות כברירת מחדל. את בוחרת מה לפרסם.").captionStyle()
                     }
 
                     if !model.successes.isEmpty {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("ההצלחות שלי").font(.system(size: 15, weight: .semibold))
+                            Text("ההצלחות שלי").font(.dewy(15, .semibold))
                             ForEach(model.successes) { s in
                                 HStack {
-                                    Text(s.improvements.joined(separator: ", ")).font(.subheadline)
+                                    Text(s.improvements.joined(separator: ", ")).font(.dewy(15))
                                     Spacer()
                                     StarsView(rating: s.stars, size: 9)
                                 }
@@ -59,7 +59,7 @@ struct ProfileView: View {
             Text(title)
             Spacer()
             if let value { Text(value).captionStyle() }
-            Image(systemName: "chevron.forward").font(.caption).foregroundStyle(Theme.faint)
+            Image(systemName: "chevron.forward").font(.dewy(12)).foregroundStyle(Theme.faint)
         }
         .padding(14)
         .foregroundStyle(Theme.ink)
@@ -91,7 +91,7 @@ struct ProfileHeader: View {
                 }
             }
             .padding(.top, -42)
-            Text(person.name).font(.system(size: 20, weight: .semibold))
+            Text(person.name).font(.dewy(20, .semibold))
             Text(verbatim: "@\(person.handle)").captionStyle()
             HStack(spacing: 18) {
                 stat(person.followers.formatted(), "עוקבים")
@@ -106,7 +106,7 @@ struct ProfileHeader: View {
 
     private func stat(_ value: String, _ label: String) -> some View {
         HStack(spacing: 4) {
-            Text(value).font(.system(size: 16, weight: .semibold)).monospacedDigit()
+            Text(value).font(.dewy(16, .semibold)).monospacedDigit()
             Text(label).captionStyle()
         }
     }
@@ -121,7 +121,7 @@ struct ProgressPhotos: View {
                 FacePhoto(index: face, redness: day == "יום 1")
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                     .overlay(alignment: .bottomTrailing) {
-                        Text(day).font(.system(size: 10))
+                        Text(day).font(.dewy(10))
                             .padding(.horizontal, 6).padding(.vertical, 1)
                             .background(RoundedRectangle(cornerRadius: 8).fill(.white))
                             .padding(4)
@@ -138,9 +138,9 @@ struct PublicProfileView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 ProfileHeader(person: person)
-                Text("ההתקדמות של \(person.name)").font(.system(size: 15, weight: .semibold))
+                Text("ההתקדמות של \(person.name)").font(.dewy(15, .semibold))
                 ProgressPhotos(face: person.face)
-                Text("השגרה של \(person.name)").font(.system(size: 15, weight: .semibold))
+                Text("השגרה של \(person.name)").font(.dewy(15, .semibold))
                 HStack {
                     HStack(spacing: -6) {
                         ForEach(Mock.evening.prefix(4)) { step in
@@ -152,7 +152,7 @@ struct PublicProfileView: View {
                     }
                     Text("ערב · \(shekels(246))").captionStyle()
                     Spacer()
-                    Text("העתקה").font(.system(size: 14, weight: .bold))
+                    Text("העתקה").font(.dewy(14, .bold))
                 }
                 .dewyCard()
                 Text("\"העתקה\" מריצה את השגרה דרך כללי הבטיחות וההתאמה שלך לפני שהיא מוצעת לך.")
@@ -189,7 +189,7 @@ struct SettingsView: View {
             }
             Section("הצהרה") {
                 Text("האפליקציה נותנת הכוונה קוסמטית בלבד. היא אינה מכשיר רפואי ואינה מאבחנת, מטפלת או מונעת מחלה. ניתוח AI עלול להיות לא מדויק. במקרה של הריון, הנקה, מצב עור מאובחן או תגובה חזקה, יש לפנות לרופא/ה או לרוקח/ת.")
-                    .font(.footnote)
+                    .font(.dewy(13))
                     .foregroundStyle(Theme.muted)
             }
             Section {

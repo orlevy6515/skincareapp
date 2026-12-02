@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreText
 
 /// Design tokens. Direction: calm, airy and glowing ("dewy" skin):
 /// white space, soft grey cards without borders, an iridescent aurora gradient for moments of delight,
@@ -31,7 +32,43 @@ enum Theme {
     static let hairline: CGFloat = 0.5
 
     /// Large titles: regular weight, slightly tight, lots of air around them.
-    static func display(_ size: CGFloat) -> Font { .system(size: size, weight: .regular) }
+    static func display(_ size: CGFloat) -> Font { .dewy(size, .regular) }
+}
+
+// MARK: - Type
+
+/// Rubik for everything (rounded, modern, full Hebrew support) and Pacifico, a connected script, only for the "dewy" wordmark.
+/// Both are SIL Open Font License fonts bundled in Resources/Fonts.
+enum DewyFonts {
+    static func register() {
+        let urls = Bundle.main.urls(forResourcesWithExtension: "ttf", subdirectory: nil) ?? []
+        for url in urls {
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
+    }
+
+    static func name(_ weight: Font.Weight) -> String {
+        switch weight {
+        case .ultraLight, .thin, .light: "Rubik-Light"
+        case .medium: "Rubik-Medium"
+        case .semibold: "Rubik-SemiBold"
+        case .bold, .heavy, .black: "Rubik-Bold"
+        default: "Rubik-Regular"
+        }
+    }
+
+    static func uiFont(_ size: CGFloat, _ weight: Font.Weight = .regular) -> UIFont {
+        UIFont(name: name(weight), size: size) ?? .systemFont(ofSize: size)
+    }
+}
+
+extension Font {
+    static func dewy(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        .custom(DewyFonts.name(weight), size: size)
+    }
+
+    /// The connected-script wordmark.
+    static func wordmark(_ size: CGFloat) -> Font { .custom("Pacifico-Regular", size: size) }
 }
 
 extension Color {
@@ -60,7 +97,7 @@ struct PrimaryButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 16, weight: .medium))
+            .font(.dewy(16, .medium))
             .frame(maxWidth: .infinity)
             .padding(.vertical, 17)
             .foregroundStyle(isEnabled ? .white : Theme.faint)
@@ -74,7 +111,7 @@ struct PrimaryButtonStyle: ButtonStyle {
 struct SecondaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 16, weight: .medium))
+            .font(.dewy(16, .medium))
             .frame(maxWidth: .infinity)
             .padding(.vertical, 16)
             .foregroundStyle(Theme.ink)
@@ -91,7 +128,7 @@ struct GlassButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 16, weight: .medium))
+            .font(.dewy(16, .medium))
             .frame(maxWidth: .infinity)
             .padding(.vertical, 17)
             .foregroundStyle(prominent ? Theme.ink : .white)
@@ -140,6 +177,6 @@ extension View {
 
     /// Small grey caption text.
     func captionStyle() -> some View {
-        font(.caption).foregroundStyle(Theme.muted)
+        font(.dewy(12)).foregroundStyle(Theme.muted)
     }
 }

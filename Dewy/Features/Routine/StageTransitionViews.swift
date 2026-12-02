@@ -19,7 +19,7 @@ struct ShippingView: View {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("שלב \(model.currentStage.id) · \(model.currentStage.name)").captionStyle()
-                    Text("החבילה בדרך").font(.system(size: 26, weight: .semibold))
+                    Text("החבילה בדרך").font(.dewy(26, .semibold))
                 }
                 .padding(.top, 8)
 
@@ -34,9 +34,9 @@ struct ShippingView: View {
                             }
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(item.0)
-                                    .font(.system(size: 14, weight: item.2 == 2 ? .semibold : .regular))
+                                    .font(.dewy(14, item.2 == 2 ? .semibold : .regular))
                                     .foregroundStyle(item.2 == 0 ? Theme.faint : Theme.ink)
-                                if !item.1.isEmpty { Text(item.1).font(.system(size: 11)).foregroundStyle(Theme.muted) }
+                                if !item.1.isEmpty { Text(item.1).font(.dewy(11)).foregroundStyle(Theme.muted) }
                             }
                         }
                     }
@@ -45,7 +45,7 @@ struct ShippingView: View {
                 .dewyCard(padding: 14)
 
                 Text("ספירת \(model.currentStage.plannedDays) הימים של שלב ה\(model.currentStage.name) תתחיל רק כשתסמני שהחבילה הגיעה. עד אז ממשיכים עם המוצרים שנשארו: ניקוי, לחות ו־SPF.")
-                    .font(.system(size: 13))
+                    .font(.dewy(13))
                     .foregroundStyle(Theme.sageText)
                     .padding(12)
                     .background(RoundedRectangle(cornerRadius: 12).fill(Theme.sage))
@@ -68,7 +68,7 @@ struct ShippingView: View {
     private func dot(state: Int) -> some View {
         switch state {
         case 1:
-            Image(systemName: "checkmark").font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
+            Image(systemName: "checkmark").font(.dewy(9, .bold)).foregroundStyle(.white)
                 .frame(width: 19, height: 19).background(Circle().fill(Theme.ink))
         case 2:
             Circle().stroke(Theme.ink, lineWidth: 1.5).frame(width: 19, height: 19)
@@ -89,7 +89,7 @@ struct StageCompleteView: View {
                 ZStack(alignment: .bottomLeading) {
                     Circle().stroke(Theme.ink, lineWidth: 1.2).frame(width: 118, height: 118)
                     FaceAvatar(index: 1, size: 100).padding(9)
-                    Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(.white)
+                    Image(systemName: "checkmark").font(.dewy(12, .bold)).foregroundStyle(.white)
                         .frame(width: 28, height: 28).background(Circle().fill(Theme.ink))
                         .overlay(Circle().stroke(Theme.porcelain, lineWidth: 2))
                         .offset(x: 6, y: -4)
@@ -104,11 +104,11 @@ struct StageCompleteView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("השלב הבא").captionStyle()
                         HStack(alignment: .firstTextBaseline) {
-                            Text(next.name).font(.system(size: 17, weight: .semibold))
+                            Text(next.name).font(.dewy(17, .semibold))
                             Spacer()
                             Text("\(next.weeks) שבועות · \(next.plannedDays) ימים").captionStyle()
                         }
-                        Text(next.goal).font(.system(size: 13)).foregroundStyle(Color(hex: 0x5A5550))
+                        Text(next.goal).font(.dewy(13)).foregroundStyle(Color(hex: 0x5A5550))
                         HStack(spacing: 6) {
                             ForEach([Mock.centellaCream, Mock.niacinamide, Mock.plumToner, Mock.spf]) { p in
                                 RoundedRectangle(cornerRadius: 9).fill(p.tint)
@@ -161,14 +161,14 @@ struct ProductFeedbackView: View {
                 }
 
                 Label("כל תשובה מדייקת את ההמלצות הבאות שלך.", systemImage: "sparkles")
-                    .font(.system(size: 12))
+                    .font(.dewy(12))
                     .foregroundStyle(Theme.sageText)
                     .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(RoundedRectangle(cornerRadius: 12).fill(Theme.sage))
 
                 Text("הניתוח וההמלצות הם הכוונה קוסמטית בלבד ואינם ייעוץ רפואי.")
-                    .font(.system(size: 11)).foregroundStyle(Theme.muted)
+                    .font(.dewy(11)).foregroundStyle(Theme.muted)
 
                 Button("רכישת החבילה · \(shekels(model.nextStage?.price ?? 0))") {
                     model.purchaseNextStage()
@@ -193,7 +193,7 @@ struct ProductFeedbackView: View {
                 ProductTile(product: swapped.contains(product.id) ? Mock.riceToner : product, size: 44)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(swapped.contains(product.id) ? Mock.riceToner.brand : product.brand).captionStyle()
-                    Text(swapped.contains(product.id) ? Mock.riceToner.name : product.name).font(.system(size: 14, weight: .semibold))
+                    Text(swapped.contains(product.id) ? Mock.riceToner.name : product.name).font(.dewy(14, .semibold))
                 }
             }
             HStack(spacing: 6) {
@@ -206,7 +206,7 @@ struct ProductFeedbackView: View {
             }
             .buttonStyle(.plain)
             if isLiked {
-                Text("ממשיך בחבילה הבאה").font(.system(size: 11)).foregroundStyle(Theme.muted)
+                Text("ממשיך בחבילה הבאה").font(.dewy(11)).foregroundStyle(Theme.muted)
             } else {
                 Divider()
                 FlowLayout {
@@ -219,19 +219,19 @@ struct ProductFeedbackView: View {
                 if !swapped.contains(product.id) {
                     HStack {
                         VStack(alignment: .leading, spacing: 1) {
-                            Text("נחליף ב־").font(.system(size: 11)).foregroundStyle(Theme.muted)
-                            Text("\(Mock.riceToner.name) · \(Mock.riceToner.brand)").font(.system(size: 12.5, weight: .semibold))
+                            Text("נחליף ב־").font(.dewy(11)).foregroundStyle(Theme.muted)
+                            Text("\(Mock.riceToner.name) · \(Mock.riceToner.brand)").font(.dewy(12.5, .semibold))
                         }
                         Spacer()
                         Button("החלפה") { swapped.insert(product.id) }
-                            .font(.system(size: 13)).foregroundStyle(.white)
+                            .font(.dewy(13)).foregroundStyle(.white)
                             .padding(.horizontal, 12).padding(.vertical, 6)
                             .background(Capsule().fill(Theme.ink))
                     }
                     .padding(8)
                     .background(RoundedRectangle(cornerRadius: 9).fill(Theme.warm))
                 } else {
-                    Label("הוחלף", systemImage: "checkmark").font(.caption).foregroundStyle(Theme.sageDeep)
+                    Label("הוחלף", systemImage: "checkmark").font(.dewy(12)).foregroundStyle(Theme.sageDeep)
                 }
             }
         }
@@ -254,7 +254,7 @@ struct StageStartView: View {
                 Spacer().frame(height: 30)
                 Circle().stroke(Theme.ink, lineWidth: 1.2)
                     .frame(width: 96, height: 96)
-                    .overlay(Text("\(model.currentStage.id)").font(.system(size: 44, weight: .ultraLight)))
+                    .overlay(Text("\(model.currentStage.id)").font(.dewy(44, .ultraLight)))
                     .scaleEffect(animate ? 1 : 0.6)
                 Text("יום 1 מתוך \(model.currentStage.plannedDays)").captionStyle().padding(.top, 8)
                 Text("התחלת את שלב ה\(model.currentStage.name)").font(Theme.display(28)).multilineTextAlignment(.center)
@@ -263,21 +263,21 @@ struct StageStartView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("פתחת הטבה חדשה").captionStyle()
                     Text(model.currentStage.reward.title).font(Theme.display(22))
-                    Text("ההטבה מופעלת אוטומטית בקופה").font(.system(size: 12)).foregroundStyle(Color(hex: 0x5A5550))
+                    Text("ההטבה מופעלת אוטומטית בקופה").font(.dewy(12)).foregroundStyle(Color(hex: 0x5A5550))
                     Divider().padding(.vertical, 4)
                     HStack {
                         Text("+150 נקודות")
                         Spacer()
                         Text("יתרה ").foregroundStyle(Theme.muted) + Text(model.points, format: .number).bold()
                     }
-                    .font(.system(size: 13))
+                    .font(.dewy(13))
                 }
                 .dewyCard()
                 .padding(.top, 14)
 
                 if let next = model.nextStage {
                     Label("בשלב הבא, \(next.name), מחכה לך \(next.reward.title)", systemImage: "gift")
-                        .font(.system(size: 12))
+                        .font(.dewy(12))
                         .foregroundStyle(Theme.sageText)
                         .padding(10)
                         .frame(maxWidth: .infinity, alignment: .leading)

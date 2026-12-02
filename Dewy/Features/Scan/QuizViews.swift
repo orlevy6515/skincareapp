@@ -50,7 +50,7 @@ struct QuizStepView: View {
             ToolbarItem(placement: .topBarLeading) {
                 Button { back() } label: {
                     Image(systemName: "chevron.backward")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.dewy(15, .semibold))
                         .frame(width: 34, height: 34)
                         .background(Circle().fill(.ultraThinMaterial))
                 }
@@ -72,7 +72,7 @@ struct QuizStepView: View {
                             .overlay(alignment: .bottom) {
                                 GlassTile(corner: 24) {
                                     Image(systemName: heroSymbol)
-                                        .font(.system(size: 30, weight: .light))
+                                        .font(.dewy(30, .light))
                                         .foregroundStyle(.white)
                                         .frame(width: 76, height: 76)
                                 }
@@ -236,7 +236,7 @@ struct QuizStepView: View {
             HStack {
                 Text("₪150").captionStyle()
                 Spacer()
-                Text("עד \(shekels(Int(quiz.budget)))").font(.system(size: 15, weight: .semibold)).monospacedDigit()
+                Text("עד \(shekels(Int(quiz.budget)))").font(.dewy(15, .semibold)).monospacedDigit()
                 Spacer()
                 Text("₪700").captionStyle()
             }
@@ -281,7 +281,7 @@ struct QuizTitle: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(Theme.display(30)).fixedSize(horizontal: false, vertical: true)
-            if let subtitle { Text(subtitle).font(.system(size: 16)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true) }
+            if let subtitle { Text(subtitle).font(.dewy(16)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true) }
         }
         .padding(.bottom, 4)
     }
@@ -292,7 +292,7 @@ struct SubTitle: View {
     init(_ text: String) { self.text = text }
 
     var body: some View {
-        Text(text).font(.system(size: 15, weight: .semibold)).padding(.top, 8)
+        Text(text).font(.dewy(15, .semibold)).padding(.top, 8)
     }
 }
 
@@ -302,8 +302,8 @@ struct InfoNote: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.system(size: 13, weight: .semibold))
-            Text(text).font(.system(size: 12.5))
+            Text(title).font(.dewy(13, .semibold))
+            Text(text).font(.dewy(12.5))
         }
         .foregroundStyle(Theme.sageText)
         .padding(12)
@@ -325,19 +325,19 @@ struct OptionCard: View {
             HStack(spacing: 12) {
                 if let icon {
                     Image(systemName: icon)
-                        .font(.system(size: 18, weight: .light))
+                        .font(.dewy(18, .light))
                         .frame(width: 36, height: 36)
                         .foregroundStyle(isSelected ? Theme.iris : Theme.ink)
                         .background(Circle().fill(.white))
                 }
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(title).font(.system(size: 15, weight: isSelected ? .semibold : .regular))
+                    Text(title).font(.dewy(15, isSelected ? .semibold : .regular))
                     if let subtitle { Text(subtitle).captionStyle() }
                 }
                 Spacer(minLength: 4)
                 if let badge { Chip(title: badge, kind: .ai, systemImage: "sparkles") }
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 22))
+                    .font(.dewy(22))
                     .foregroundStyle(isSelected ? Theme.iris : Theme.chipBorder)
                     .contentTransition(.symbolEffect(.replace))
             }
@@ -364,7 +364,7 @@ struct SingleChoice: View {
                 } else {
                     Button { selection = option } label: {
                         Text(option)
-                            .font(.system(size: 14, weight: selection == option ? .semibold : .regular))
+                            .font(.dewy(14, selection == option ? .semibold : .regular))
                             .lineLimit(2)
                             .minimumScaleFactor(0.85)
                             .frame(maxWidth: .infinity, minHeight: 22)
@@ -417,8 +417,8 @@ struct IconGrid: View {
                 let on = selection == option.0
                 Button { selection = option.0 } label: {
                     VStack(spacing: 8) {
-                        Image(systemName: option.1).font(.system(size: 26, weight: .light))
-                        Text(option.0).font(.system(size: 14, weight: on ? .semibold : .regular))
+                        Image(systemName: option.1).font(.dewy(26, .light))
+                        Text(option.0).font(.dewy(14, on ? .semibold : .regular))
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 18)
@@ -427,7 +427,7 @@ struct IconGrid: View {
                     .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.line, lineWidth: Theme.hairline))
                     .overlay(alignment: .topTrailing) {
                         if option.0 == aiPick {
-                            Text("AI").font(.system(size: 10, weight: .bold))
+                            Text("AI").font(.dewy(10, .bold))
                                 .padding(.horizontal, 6).padding(.vertical, 2)
                                 .foregroundStyle(Theme.sageText)
                                 .background(Capsule().fill(Theme.sage))
@@ -453,7 +453,7 @@ struct AIConfirmList: View {
                     HStack(spacing: 10) {
                         Image(systemName: "sparkles").foregroundStyle(Theme.sageDeep)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(c.title).font(.system(size: 14, weight: .semibold))
+                            Text(c.title).font(.dewy(14, .semibold))
                             Text("\(f.region) · \(SeverityLevel.titles[f.severity]) · ביטחון \(Int(f.confidence * 100))%").captionStyle()
                         }
                         Spacer()
@@ -474,7 +474,7 @@ struct AIConfirmList: View {
                     if let c = Taxonomy.concern(f.concernID) {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("ייתכן שאנחנו רואים \(c.title) ב\(f.region). זה נכון?")
-                                .font(.system(size: 14))
+                                .font(.dewy(14))
                             HStack(spacing: 6) {
                                 ForEach(AIAnswer.allCases, id: \.self) { answer in
                                     Button {
@@ -493,7 +493,7 @@ struct AIConfirmList: View {
                 }
             }
             Text("הסריקה מזהה רק מה שרואים במצלמה. בשאלות הבאות נשאל על מה שלא רואים.")
-                .font(.system(size: 11)).foregroundStyle(Theme.muted)
+                .font(.dewy(11)).foregroundStyle(Theme.muted)
         }
     }
 }
@@ -569,7 +569,7 @@ struct SeverityRow: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(concern.title).font(.system(size: 14, weight: .semibold))
+                    Text(concern.title).font(.dewy(14, .semibold))
                     Text(concern.hint).captionStyle()
                 }
                 Spacer()
@@ -580,7 +580,7 @@ struct SeverityRow: View {
                     Button { value = level } label: {
                         VStack(spacing: 4) {
                             SeverityDots(level: level, active: value == level)
-                            Text(SeverityLevel.titles[level]).font(.system(size: 11))
+                            Text(SeverityLevel.titles[level]).font(.dewy(11))
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 7)
@@ -628,10 +628,10 @@ struct SeverityGrid: View {
                     } label: {
                         HStack {
                             Image(systemName: group.icon).frame(width: 24)
-                            Text(group.rawValue).font(.system(size: 15, weight: .medium))
+                            Text(group.rawValue).font(.dewy(15, .medium))
                             Spacer()
                             if count > 0 { Chip(title: "\(count) נבחרו", kind: .selected) }
-                            Image(systemName: expanded.contains(group) ? "chevron.up" : "chevron.down").font(.caption)
+                            Image(systemName: expanded.contains(group) ? "chevron.up" : "chevron.down").font(.dewy(12))
                         }
                         .foregroundStyle(Theme.ink)
                         .padding(12)
@@ -667,7 +667,7 @@ struct LocalClimateView: View {
                 HStack(spacing: 10) {
                     ProgressView().tint(Theme.iris)
                     Text(service.state == .locating ? "מאתרים את האזור שלך..." : "בודקים מזג אוויר וזיהום אוויר...")
-                        .font(.system(size: 14))
+                        .font(.dewy(14))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .dewyCard(padding: 14)
@@ -688,7 +688,7 @@ struct LocalClimateView: View {
             ClimateCard(climate: quiz.cityClimate, place: quiz.localEnvironment?.city ?? "ממוצע לישראל")
 
             Label("המיקום משמש רק לנתוני מזג אוויר. נשלח מיקום מעוגל לקילומטר, והוא לא נשמר.", systemImage: "lock")
-                .font(.system(size: 11.5))
+                .font(.dewy(11.5))
                 .foregroundStyle(Theme.muted)
         }
         .task { if quiz.localEnvironment == nil { load() } }
@@ -714,7 +714,7 @@ struct ClimateCard: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Label(place, systemImage: climate.isLive ? "location.fill" : "map")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.dewy(14, .semibold))
                 Spacer()
                 if climate.isLive { Chip(title: "נתונים של היום", kind: .ai, systemImage: "dot.radiowaves.left.and.right") }
             }
@@ -730,7 +730,7 @@ struct ClimateCard: View {
                 metric("aqi.medium", climate.pollution.title, climate.aqi.map { "זיהום · AQI \($0)" } ?? "זיהום אוויר")
             }
             Label(climate.note, systemImage: "sparkles")
-                .font(.system(size: 12))
+                .font(.dewy(12))
                 .foregroundStyle(Theme.sageText)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -740,8 +740,8 @@ struct ClimateCard: View {
     private func metric(_ icon: String, _ value: String, _ label: String) -> some View {
         VStack(spacing: 2) {
             Image(systemName: icon).foregroundStyle(Theme.muted)
-            Text(value).font(.system(size: 18, weight: .light)).monospacedDigit()
-            Text(label).font(.system(size: 10.5)).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.8)
+            Text(value).font(.dewy(18, .light)).monospacedDigit()
+            Text(label).font(.dewy(10.5)).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity)
     }
@@ -762,13 +762,13 @@ struct RankingPicker: View {
                         ZStack {
                             Circle().fill(rank != nil ? AnyShapeStyle(Theme.iris) : AnyShapeStyle(Color.white)).frame(width: 34, height: 34)
                             if let rank {
-                                Text("\(rank + 1)").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                                Text("\(rank + 1)").font(.dewy(15, .semibold)).foregroundStyle(.white)
                             } else {
-                                Image(systemName: group.icon).font(.system(size: 15, weight: .light))
+                                Image(systemName: group.icon).font(.dewy(15, .light))
                             }
                         }
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(group.rawValue).font(.system(size: 15, weight: rank != nil ? .semibold : .regular))
+                            Text(group.rawValue).font(.dewy(15, rank != nil ? .semibold : .regular))
                             if let rank {
                                 Text("שלב \(rank + 1) · \(Program.name(group))").captionStyle()
                             }
@@ -787,7 +787,7 @@ struct RankingPicker: View {
             }
             if !quiz.ranking.isEmpty {
                 Button("לנקות את הבחירה") { withAnimation(.snappy) { quiz.ranking = [] } }
-                    .font(.system(size: 13))
+                    .font(.dewy(13))
                     .foregroundStyle(Theme.muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -816,7 +816,7 @@ struct QuizSummaryView: View {
                 }
 
                 Text(quiz.profileLine)
-                    .font(.subheadline)
+                    .font(.dewy(15))
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(RoundedRectangle(cornerRadius: 12).fill(Theme.stone))
@@ -829,10 +829,10 @@ struct QuizSummaryView: View {
                         path.removeLast()
                     } label: {
                         HStack {
-                            Text("\(i + 1)").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                            Text("\(i + 1)").font(.dewy(13, .semibold)).foregroundStyle(.white)
                                 .frame(width: 24, height: 24).background(Circle().fill(Theme.ink))
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(group.rawValue).font(.system(size: 14, weight: .semibold))
+                                Text(group.rawValue).font(.dewy(14, .semibold))
                                 Text(Taxonomy.concern(id)?.title ?? "").captionStyle()
                             }
                             Spacer()
@@ -866,7 +866,7 @@ struct QuizSummaryView: View {
                     SubTitle("כללי בטיחות שהפעלנו")
                     ForEach(flags.indices, id: \.self) { i in
                         Label(flags[i].text, systemImage: flags[i].icon)
-                            .font(.system(size: 13))
+                            .font(.dewy(13))
                             .padding(10)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(RoundedRectangle(cornerRadius: 10).fill(Theme.sage))
@@ -875,7 +875,7 @@ struct QuizSummaryView: View {
                 }
 
                 Text("זו הכוונה קוסמטית בלבד ולא אבחנה רפואית. אפשר לשנות כל תשובה בכל רגע מהפרופיל.")
-                    .font(.system(size: 11)).foregroundStyle(Theme.muted)
+                    .font(.dewy(11)).foregroundStyle(Theme.muted)
 
                 Button("לבניית השגרה שלי") { path.append(.offer) }
                     .buttonStyle(.dewyPrimary)

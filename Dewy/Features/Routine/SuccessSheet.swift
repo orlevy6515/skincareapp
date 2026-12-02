@@ -14,7 +14,7 @@ struct SuccessSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("מה השתפר?").font(.system(size: 15, weight: .semibold))
+                    Text("מה השתפר?").font(.dewy(15, .semibold))
                     FlowLayout {
                         ForEach(options, id: \.self) { option in
                             ToggleChip(title: option, isOn: Binding(
@@ -24,19 +24,19 @@ struct SuccessSheet: View {
                         }
                     }
 
-                    Text("לפני ואחרי").font(.system(size: 15, weight: .semibold))
+                    Text("לפני ואחרי").font(.dewy(15, .semibold))
                     HStack(spacing: 8) {
                         photo(title: "שבוע 0", redness: true)
                         photo(title: "היום", redness: false)
                     }
                     Text("תמונת \"היום\" צולמה בסריקה של אתמול").captionStyle()
 
-                    Text("כמה את מרוצה?").font(.system(size: 15, weight: .semibold))
+                    Text("כמה את מרוצה?").font(.dewy(15, .semibold))
                     HStack(spacing: 6) {
                         ForEach(1...5, id: \.self) { i in
                             Button { stars = i } label: {
                                 Image(systemName: "star.fill")
-                                    .font(.system(size: 26))
+                                    .font(.dewy(26))
                                     .foregroundStyle(i <= stars ? Theme.ink : Color(hex: 0xD6D0CA))
                             }
                             .buttonStyle(.plain)
@@ -78,7 +78,7 @@ struct SuccessSheet: View {
             .clipShape(RoundedRectangle(cornerRadius: 10))
             .overlay(alignment: .bottomTrailing) {
                 Text(title)
-                    .font(.system(size: 10))
+                    .font(.dewy(10))
                     .padding(.horizontal, 6).padding(.vertical, 2)
                     .background(RoundedRectangle(cornerRadius: 6).fill(.white))
                     .padding(6)

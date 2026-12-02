@@ -43,13 +43,13 @@ struct RoutineOfferView: View {
                 if let stage {
                     Text("שלב \(stage.id) מתוך \(program.count) · \(stage.name) · \(stage.weeks) שבועות").captionStyle()
                 }
-                Text(stageIndex == 0 ? "השגרה המומלצת לך" : "תצוגה מקדימה: שלב \(stageIndex + 1)").font(.system(size: 26, weight: .semibold))
+                Text(stageIndex == 0 ? "השגרה המומלצת לך" : "תצוגה מקדימה: שלב \(stageIndex + 1)").font(.dewy(26, .semibold))
 
                 timeline
 
                 if let stage {
                     Label(stage.goal + " " + basis, systemImage: "sparkles")
-                        .font(.system(size: 12))
+                        .font(.dewy(12))
                         .foregroundStyle(Theme.sageText)
                         .padding(10)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -65,7 +65,7 @@ struct RoutineOfferView: View {
                     Text("\(steps.count) שלבים · תקציב עד \(shekels(Int(model.quiz.budget)))").captionStyle()
                     Spacer()
                     Text("סה״כ לשלב ").captionStyle()
-                    Text(shekels(total)).font(.system(size: 18, weight: .medium)).monospacedDigit()
+                    Text(shekels(total)).font(.dewy(18, .medium)).monospacedDigit()
                 }
 
                 if let over = routine.minimumOverBudget {
@@ -79,7 +79,7 @@ struct RoutineOfferView: View {
 
                 Toggle(isOn: $addMasks) {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("תוספת: מסכת בד ×2 בשבוע").font(.system(size: 13, weight: .semibold))
+                        Text("תוספת: מסכת בד ×2 בשבוע").font(.dewy(13, .semibold))
                         Text("לא חובה · +₪24").captionStyle()
                     }
                 }
@@ -87,7 +87,7 @@ struct RoutineOfferView: View {
                 .dewyCard(padding: 10)
 
                 Text("ההמלצות הן הכוונה קוסמטית בלבד ואינן ייעוץ רפואי. מומלץ לבצע בדיקת רגישות לפני שימוש במוצר חדש. המחירים משוערים.")
-                    .font(.system(size: 11)).foregroundStyle(Theme.muted)
+                    .font(.dewy(11)).foregroundStyle(Theme.muted)
 
                 if stageIndex == 0 {
                     Button("רכישת שלב 1 · \(shekels(total))") { showCheckout = true }
@@ -129,8 +129,8 @@ struct RoutineOfferView: View {
                         withAnimation { stageIndex = i; chosen = [:] }
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("\(stage.id). \(stage.name)").font(.system(size: 12, weight: .semibold))
-                            Text("\(stage.weeks) שב׳ · \(shekels(i == stageIndex ? total : stage.price))").font(.system(size: 10.5)).foregroundStyle(Theme.muted)
+                            Text("\(stage.id). \(stage.name)").font(.dewy(12, .semibold))
+                            Text("\(stage.weeks) שב׳ · \(shekels(i == stageIndex ? total : stage.price))").font(.dewy(10.5)).foregroundStyle(Theme.muted)
                         }
                         .padding(.horizontal, 10).padding(.vertical, 7)
                         .background(RoundedRectangle(cornerRadius: 10).fill(i == stageIndex ? Theme.stone : .white))
@@ -153,21 +153,21 @@ struct RoutineOfferView: View {
                 ProductTile(product: product, size: 52, corner: 12)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("\(number). \(step.slot) · \(product.brand)").captionStyle()
-                    Text(product.name).font(.system(size: 15, weight: .bold)).lineLimit(2)
-                    Text(product.keyActive + (fit.map { " · התאמה \($0)%" } ?? "")).font(.system(size: 11)).foregroundStyle(Theme.muted).lineLimit(2)
+                    Text(product.name).font(.dewy(15, .bold)).lineLimit(2)
+                    Text(product.keyActive + (fit.map { " · התאמה \($0)%" } ?? "")).font(.dewy(11)).foregroundStyle(Theme.muted).lineLimit(2)
                 }
                 Spacer(minLength: 4)
-                Text(shekels(product.price)).font(.system(size: 14, weight: .medium)).monospacedDigit()
+                Text(shekels(product.price)).font(.dewy(14, .medium)).monospacedDigit()
             }
             if let reason = step.reason, !reason.isEmpty {
                 Label(reason, systemImage: "sparkles")
-                    .font(.system(size: 12))
+                    .font(.dewy(12))
                     .foregroundStyle(Theme.sageText)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Text(step.amount).font(.system(size: 11.5)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+            Text(step.amount).font(.dewy(11.5)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
             if !original.alternatives.isEmpty {
-                Text("חלופות").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.muted)
+                Text("חלופות").font(.dewy(11, .semibold)).foregroundStyle(Theme.muted)
                 if swapped {
                     altRow(step: step, product: original.product, tradeOff: "ההמלצה המקורית")
                 }
@@ -190,12 +190,12 @@ struct RoutineOfferView: View {
             HStack(spacing: 8) {
                 ProductTile(product: product, size: 32, corner: 7)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("\(product.brand) · \(product.name)").font(.system(size: 12, weight: .semibold)).lineLimit(1)
-                    Text(tradeOff).font(.system(size: 11)).foregroundStyle(Theme.muted).lineLimit(2)
+                    Text("\(product.brand) · \(product.name)").font(.dewy(12, .semibold)).lineLimit(1)
+                    Text(tradeOff).font(.dewy(11)).foregroundStyle(Theme.muted).lineLimit(2)
                 }
                 Spacer(minLength: 4)
-                Text(shekels(product.price)).font(.system(size: 12)).monospacedDigit()
-                Image(systemName: "arrow.left.arrow.right").font(.system(size: 11)).foregroundStyle(Theme.muted)
+                Text(shekels(product.price)).font(.dewy(12)).monospacedDigit()
+                Image(systemName: "arrow.left.arrow.right").font(.dewy(11)).foregroundStyle(Theme.muted)
             }
             .padding(.horizontal, 8).padding(.vertical, 6)
             .background(RoundedRectangle(cornerRadius: 10).fill(Theme.warm))
@@ -218,13 +218,13 @@ struct CheckoutSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             if paid {
                 Spacer()
-                Image(systemName: "checkmark.circle").font(.system(size: 48, weight: .thin)).frame(maxWidth: .infinity)
+                Image(systemName: "checkmark.circle").font(.dewy(48, .thin)).frame(maxWidth: .infinity)
                 Text("ההזמנה התקבלה").font(Theme.display(24)).frame(maxWidth: .infinity)
                 Text("ספירת הימים תתחיל כשתסמני שהחבילה הגיעה.").captionStyle().frame(maxWidth: .infinity)
                 Spacer()
                 Button("סגירה") { dismiss(); onPaid() }.buttonStyle(.dewyPrimary)
             } else {
-                Text(title).font(.system(size: 18, weight: .semibold))
+                Text(title).font(.dewy(18, .semibold))
                 row("סכום ביניים", shekels(total))
                 row("משלוח", "חינם")
                 row("נקודות שיצברו", "+\(total)")
@@ -246,6 +246,6 @@ struct CheckoutSheet: View {
     }
 
     private func row(_ a: String, _ b: String) -> some View {
-        HStack { Text(a); Spacer(); Text(b).monospacedDigit() }.font(.subheadline)
+        HStack { Text(a); Spacer(); Text(b).monospacedDigit() }.font(.dewy(15))
     }
 }

@@ -35,7 +35,7 @@ struct MyRoutineView: View {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("שלב \(model.currentStage.id) · \(model.currentStage.name)").captionStyle()
-                        Text("השגרה שלי").font(.system(size: 26, weight: .semibold))
+                        Text("השגרה שלי").font(.dewy(26, .semibold))
                     }
                     Spacer()
                     VStack(alignment: .trailing, spacing: 0) {
@@ -44,7 +44,7 @@ struct MyRoutineView: View {
                             Text("/\(model.currentStage.plannedDays)").captionStyle()
                         }
                         .environment(\.layoutDirection, .leftToRight)
-                        Text("ימים בחבילה").font(.system(size: 10.5)).foregroundStyle(Theme.muted)
+                        Text("ימים בחבילה").font(.dewy(10.5)).foregroundStyle(Theme.muted)
                     }
                 }
                 .padding(.top, 8)
@@ -52,7 +52,7 @@ struct MyRoutineView: View {
                 ProgressView(value: Double(model.dayInStage), total: Double(model.currentStage.plannedDays))
                     .tint(Theme.ink)
                 Text("החבילה הגיעה ב־\(model.packageArrivedOn) · עוד \(model.daysLeft) ימים לסיום השלב")
-                    .font(.system(size: 11))
+                    .font(.dewy(11))
                     .foregroundStyle(Theme.muted)
 
                 Picker("זמן", selection: $model.daypart) {
@@ -78,7 +78,7 @@ struct MyRoutineView: View {
                 }
 
                 Button("הדגמה: לדלג לסוף השלב") { model.jumpToStageEnd() }
-                    .font(.footnote)
+                    .font(.dewy(13))
                     .foregroundStyle(Theme.muted)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 8)
@@ -99,9 +99,9 @@ struct MyRoutineView: View {
                         .fill(done ? Theme.ink : .clear)
                         .overlay(Circle().stroke(done ? Theme.ink : Theme.chipBorder, lineWidth: 1))
                     if done {
-                        Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+                        Image(systemName: "checkmark").font(.dewy(11, .bold)).foregroundStyle(.white)
                     } else {
-                        Text("\(number)").font(.system(size: 12))
+                        Text("\(number)").font(.dewy(12))
                     }
                 }
                 .frame(width: 26, height: 26)
@@ -114,13 +114,13 @@ struct MyRoutineView: View {
                     ProductTile(product: step.product, size: 42, corner: 9)
                     VStack(alignment: .leading, spacing: 1) {
                         Text("\(step.slot) · \(step.product.name)")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.dewy(14, .semibold))
                             .strikethrough(done)
-                        Text(step.amount).font(.system(size: 11)).foregroundStyle(Theme.muted)
+                        Text(step.amount).font(.dewy(11)).foregroundStyle(Theme.muted)
                         if step.needsReorder {
-                            Text("● להזמין שוב").font(.system(size: 10.5)).foregroundStyle(Theme.rose)
+                            Text("● להזמין שוב").font(.dewy(10.5)).foregroundStyle(Theme.rose)
                         } else if let left = step.daysLeftNote {
-                            Text(left).font(.system(size: 10.5)).foregroundStyle(Theme.muted)
+                            Text(left).font(.dewy(10.5)).foregroundStyle(Theme.muted)
                         }
                     }
                     Spacer()
@@ -138,12 +138,12 @@ struct MyRoutineView: View {
     private var successCard: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text("שמת לב לשינוי?").font(.system(size: 14, weight: .semibold))
-                Text("סמני הצלחה ותעדי אותה").font(.caption).foregroundStyle(Theme.sageText)
+                Text("שמת לב לשינוי?").font(.dewy(14, .semibold))
+                Text("סמני הצלחה ותעדי אותה").font(.dewy(12)).foregroundStyle(Theme.sageText)
             }
             Spacer()
             Button("+ הצלחה") { showSuccess = true }
-                .font(.system(size: 13, weight: .medium))
+                .font(.dewy(13, .medium))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 14).padding(.vertical, 7)
                 .background(Capsule().fill(Theme.ink))
@@ -157,7 +157,7 @@ struct MyRoutineView: View {
     private var endingSoonCard: some View {
         if let next = model.nextStage {
             VStack(alignment: .leading, spacing: 4) {
-                Text("שלב ה\(model.currentStage.name) מסתיים בעוד \(model.daysLeft) ימים").font(.system(size: 14, weight: .semibold))
+                Text("שלב ה\(model.currentStage.name) מסתיים בעוד \(model.daysLeft) ימים").font(.dewy(14, .semibold))
                 Text("הבא בתור: \(next.name). \(next.goal) אפשר להזמין מראש כדי שהחבילה תגיע בזמן.")
                     .captionStyle()
             }
@@ -176,18 +176,18 @@ struct StepDetailSheet: View {
                 ProductTile(product: step.product, size: 64, corner: 12)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(step.product.brand).captionStyle()
-                    Text(step.product.name).font(.system(size: 18, weight: .semibold))
+                    Text(step.product.name).font(.dewy(18, .semibold))
                     Chip(title: step.product.keyActive, kind: .plain)
                 }
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text("איך משתמשים").font(.system(size: 14, weight: .semibold))
+                Text("איך משתמשים").font(.dewy(14, .semibold))
                 Text(step.amount)
             }
             if !step.product.why.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     Label("למה זה בשגרה שלך", systemImage: "sparkles")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.dewy(14, .semibold))
                         .foregroundStyle(Theme.sageText)
                     Text(step.product.why)
                 }
@@ -197,7 +197,7 @@ struct StepDetailSheet: View {
             }
             Spacer()
         }
-        .font(.subheadline)
+        .font(.dewy(15))
         .padding(24)
         .background(Theme.porcelain)
     }
