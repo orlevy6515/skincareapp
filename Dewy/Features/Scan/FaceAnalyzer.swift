@@ -52,7 +52,9 @@ enum FaceAnalyzer {
     // MARK: - Pipeline
 
     static func analyzeNow(_ input: UIImage) throws -> FaceAnalysis {
-        guard let upright = normalized(input, maxSide: 1600), let cg = upright.cgImage else { throw Failure.badImage }
+        guard let flat = normalized(input, maxSide: 1600) else { throw Failure.badImage }
+        let upright = uprightFace(flat)
+        guard let cg = upright.cgImage else { throw Failure.badImage }
         let W = CGFloat(cg.width), H = CGFloat(cg.height)
 
         let request = VNDetectFaceLandmarksRequest()
@@ -244,6 +246,42 @@ enum FaceAnalyzer {
     }
 
     /// Redraw upright (camera photos carry an EXIF rotation) and scale down.
+    /// Camera photos can come out sideways (orientation metadata from the front camera).
+    /// Turns the image a quarter at a time until the face stands upright; most photos pass on the first try.
+    static func uprightFace(_ image: UIImage) -> UIImage {
+        var best: (image: UIImage, roll: Double)?
+        for quarterTurns in 0..<4 {
+            let candidate = quarterTurns == 0 ? image : rotated(image, quarterTurns: quarterTurns)
+            guard let cg = candidate.cgImage else { continue }
+            let request = VNDetectFaceRectanglesRequest()
+            #if targetEnvironment(simulator)
+            request.usesCPUOnly = true
+            #endif
+            try? VNImageRequestHandler(cgImage: cg, orientation: .up).perform([request])
+            guard let face = request.results?.max(by: { $0.boundingBox.width < $1.boundingBox.width }) else { continue }
+            let roll = abs(face.roll?.doubleValue ?? 0)
+            if roll < 0.5 { return candidate }
+            if best == nil || roll < best!.roll { best = (candidate, roll) }
+        }
+        return best?.image ?? image
+    }
+
+    /// The image turned clockwise by 90° steps, drawn at scale 1.
+    static func rotated(_ image: UIImage, quarterTurns: Int) -> UIImage {
+        let swap = quarterTurns % 2 == 1
+        let size = swap ? CGSize(width: image.size.height, height: image.size.width) : image.size
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        return UIGraphicsImageRenderer(size: size, format: format).image { context in
+            let c = context.cgContext
+            c.translateBy(x: size.width / 2, y: size.height / 2)
+            c.rotate(by: CGFloat(quarterTurns) * .pi / 2)
+            image.draw(in: CGRect(x: -image.size.width / 2, y: -image.size.height / 2,
+                                  width: image.size.width, height: image.size.height))
+        }
+    }
+
     static func normalized(_ image: UIImage, maxSide: CGFloat) -> UIImage? {
         guard image.size.width > 0, image.size.height > 0 else { return nil }
         let scale = min(1, maxSide / max(image.size.width, image.size.height))

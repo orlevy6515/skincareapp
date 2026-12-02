@@ -615,14 +615,19 @@ struct SeverityDots: View {
     }
 }
 
-/// All groups, so the user can add what the camera cannot see.
+/// Only the areas the person chose to work on (besides the main one, asked about on the previous screen).
 struct SeverityGrid: View {
     @Bindable var quiz: QuizAnswers
     @State private var expanded: Set<ConcernGroup> = []
 
+    private var groups: [ConcernGroup] { quiz.ranking.filter { $0 != quiz.mainConcernGroup } }
+
     var body: some View {
         VStack(spacing: 8) {
-            ForEach(ConcernGroup.allCases.filter { $0 != quiz.mainConcernGroup }) { group in
+            if groups.isEmpty {
+                InfoNote(title: "אין עוד מה לפרט", text: "בחרת תחום אחד, ופירטת אותו בשאלה הקודמת. אפשר להמשיך.")
+            }
+            ForEach(groups) { group in
                 let count = Taxonomy.inGroup(group).filter { (quiz.severity[$0.id] ?? 0) > 0 }.count
                 VStack(alignment: .leading, spacing: 8) {
                     Button {
@@ -650,10 +655,8 @@ struct SeverityGrid: View {
             }
         }
         .onAppear {
-            // Open the groups the AI already filled in.
-            expanded = Set(ConcernGroup.allCases.filter { g in
-                g != quiz.mainConcernGroup && Taxonomy.inGroup(g).contains { (quiz.severity[$0.id] ?? 0) > 0 }
-            })
+            // Only chosen areas are listed, so open them all.
+            expanded = Set(groups)
         }
     }
 }

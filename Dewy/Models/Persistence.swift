@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 
 /// Everything that must survive closing the app, saved as one JSON file in Application Support.
 /// Photos are never saved here; only the questionnaire answers derived from them.
@@ -39,6 +40,9 @@ struct SavedState: Codable {
     var stageRoutines: [Int: StageRoutine]?
     var levelUpSnoozed: [ActiveFamily: Date]?
     var levelUpPostponed: [ActiveFamily: Int]?
+    var profileName: String?
+    var profileHandle: String?
+    var profileBio: String?
 }
 
 struct QuizSnapshot: Codable {
@@ -130,6 +134,43 @@ enum StateStore {
     }
 
     static func clear() {
+        try? FileManager.default.removeItem(at: url)
+    }
+}
+
+/// The profile photo the person picked from their gallery: one small JPEG in Application Support, on the phone only.
+enum AvatarStore {
+    private static var url: URL {
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent("avatar.jpg")
+    }
+
+    static func load() -> UIImage? {
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        return UIImage(data: data)
+    }
+
+    /// Saves a square, 400-point copy and returns it.
+    @discardableResult
+    static func save(_ image: UIImage) -> UIImage {
+        let side: CGFloat = 400
+        let source = image.size
+        let scale = side / max(1, min(source.width, source.height))
+        let drawn = CGSize(width: source.width * scale, height: source.height * scale)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let square = UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { _ in
+            image.draw(in: CGRect(x: (side - drawn.width) / 2, y: (side - drawn.height) / 2, width: drawn.width, height: drawn.height))
+        }
+        if let data = square.jpegData(compressionQuality: 0.85) {
+            try? data.write(to: url, options: [.atomic, .completeFileProtection])
+        }
+        return square
+    }
+
+    static func delete() {
         try? FileManager.default.removeItem(at: url)
     }
 }

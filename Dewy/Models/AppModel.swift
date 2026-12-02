@@ -35,6 +35,37 @@ final class AppModel {
     var hasScanned = false
     var quizIndex = 0
 
+    // Profile (edited by the person; the demo name until then)
+    var profileName: String?
+    var profileHandle: String?
+    var profileBio: String?
+    var avatar: UIImage? = AvatarStore.load()
+
+    /// The person as shown on their own profile.
+    var me: Person {
+        let p = Mock.me
+        return Person(id: p.id, name: profileName ?? p.name, handle: profileHandle ?? p.handle, face: p.face, skin: p.skin,
+                      followers: p.followers, following: p.following, streak: p.streak, isCreator: p.isCreator, journey: p.journey)
+    }
+
+    func updateProfile(name: String, handle: String, bio: String, avatar newAvatar: UIImage?, removeAvatar: Bool, sharesProgress shares: Bool) {
+        let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !n.isEmpty { profileName = n }
+        let h = handle.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "@", with: "").replacingOccurrences(of: " ", with: ".").lowercased()
+        if !h.isEmpty { profileHandle = h }
+        let b = bio.trimmingCharacters(in: .whitespacesAndNewlines)
+        profileBio = b.isEmpty ? nil : b
+        if let newAvatar { avatar = AvatarStore.save(newAvatar) }
+        else if removeAvatar { AvatarStore.delete(); avatar = nil }
+        sharesProgress = shares
+        save()
+    }
+
+    func setAvatar(_ image: UIImage) {
+        avatar = AvatarStore.save(image)
+    }
+
     // Successes
     var successes: [SuccessEntry] = []
 
@@ -107,6 +138,9 @@ final class AppModel {
         stageRoutines = s.stageRoutines ?? stageRoutines
         levelUpSnoozed = s.levelUpSnoozed ?? [:]
         levelUpPostponed = s.levelUpPostponed ?? [:]
+        profileName = s.profileName
+        profileHandle = s.profileHandle
+        profileBio = s.profileBio
         rollover()
     }
 
@@ -123,7 +157,8 @@ final class AppModel {
             pointsAwarded: pointsAwarded, sharesProgress: sharesProgress, disliked: disliked, ladders: ladders,
             supplyStart: supplyStart, pendingPackage: pendingPackage,
             profileUpdatedAt: profileUpdatedAt, profileUpdatedBy: profileUpdatedBy, scans: scans,
-            stageRoutines: stageRoutines, levelUpSnoozed: levelUpSnoozed, levelUpPostponed: levelUpPostponed))
+            stageRoutines: stageRoutines, levelUpSnoozed: levelUpSnoozed, levelUpPostponed: levelUpPostponed,
+            profileName: profileName, profileHandle: profileHandle, profileBio: profileBio))
     }
 
     /// Back to the demo data, for testing from scratch.
@@ -161,6 +196,11 @@ final class AppModel {
         stageRoutines = Mock.demoStageRoutines
         levelUpSnoozed = [:]
         levelUpPostponed = [:]
+        profileName = nil
+        profileHandle = nil
+        profileBio = nil
+        AvatarStore.delete()
+        avatar = nil
         expiredPoints = nil
         selectedTab = .home
     }

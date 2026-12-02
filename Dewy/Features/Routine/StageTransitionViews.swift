@@ -312,7 +312,7 @@ struct StageCompleteView: View {
         }
     }
 
-    /// Areas the next stage could work on: what's left of the person's ranking first, then the rest.
+    /// Areas the next stage could work on: only what the person chose (their ranking and the stages planned from it).
     private var focusOptions: [ConcernGroup] {
         guard let next = model.nextStage, next.name != "תחזוקה" else { return [] }
         let done = model.doneFocus
@@ -320,7 +320,7 @@ struct StageCompleteView: View {
         let planned = model.stages.dropFirst(model.currentStageIndex + 1).compactMap(\.focus)
         // Never offer an area a finished stage (or this one) already covered.
         var seen = done
-        return (ranked + planned + ConcernGroup.allCases).filter { seen.insert($0).inserted }
+        return (ranked + planned).filter { seen.insert($0).inserted }
     }
 
     private func pill(_ title: String, on: Bool, action: @escaping () -> Void) -> some View {

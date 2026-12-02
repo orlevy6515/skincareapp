@@ -1,19 +1,25 @@
 import SwiftUI
+import PhotosUI
 
 struct ProfileView: View {
     @Environment(AppModel.self) private var model
+    @State private var editing = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    ProfileHeader(person: Mock.me, isMe: true, streak: model.streak,
+                    ProfileHeader(person: model.me, isMe: true, streak: model.streak,
                                   journey: model.sharesProgress
                                     ? "אני ביום \(min(model.dayInStage, model.currentStage.plannedDays)) מתוך \(model.currentStage.plannedDays) · שלב ה\(model.currentStage.name)"
                                     : nil,
                                   // Same source as the skin profile card, so they always agree.
                                   skinTags: ["עור \(model.quiz.effectiveSkinType)", model.quiz.sensitivityText,
-                                             model.quiz.ranking.first?.rawValue].compactMap { $0 })
+                                             model.quiz.ranking.first?.rawValue].compactMap { $0 },
+                                  avatar: model.avatar,
+                                  bio: model.profileBio,
+                                  onAvatarPicked: { model.setAvatar($0) },
+                                  onEdit: { editing = true })
 
                     SkinProfileCard()
 
@@ -75,6 +81,7 @@ struct ProfileView: View {
             }
             .background(Theme.porcelain)
             .toolbar(.hidden, for: .navigationBar)
+            .sheet(isPresented: $editing) { EditProfileSheet() }
         }
     }
 
@@ -103,7 +110,14 @@ struct ProfileHeader: View {
     /// Public commitment line; defaults to the person's own.
     var journey: String? = nil
     var skinTags: [String]? = nil
+    /// The person's own photo from the gallery, in place of the drawn avatar.
+    var avatar: UIImage? = nil
+    var bio: String? = nil
+    /// Set on the person's own profile: tapping the photo opens the gallery.
+    var onAvatarPicked: ((UIImage) -> Void)? = nil
+    var onEdit: (() -> Void)? = nil
     @State private var following = false
+    @State private var pickerItem: PhotosPickerItem?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -111,10 +125,35 @@ struct ProfileHeader: View {
                 .frame(height: 84)
                 .padding(.horizontal, -16)
             HStack(alignment: .bottom) {
-                FaceAvatar(index: person.face, size: 72, ring: true)
+                if let onAvatarPicked {
+                    PhotosPicker(selection: $pickerItem, matching: .images) {
+                        avatarView
+                            .overlay(alignment: .bottomTrailing) {
+                                Image(systemName: "camera.fill")
+                                    .font(.dewy(11))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 26, height: 26)
+                                    .background(Circle().fill(Theme.iris))
+                                    .overlay(Circle().stroke(.white, lineWidth: 2))
+                            }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("שינוי תמונת הפרופיל")
+                    .onChange(of: pickerItem) { _, item in
+                        guard let item else { return }
+                        Task {
+                            if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
+                                onAvatarPicked(image)
+                            }
+                            pickerItem = nil
+                        }
+                    }
+                } else {
+                    avatarView
+                }
                 Spacer()
                 if isMe {
-                    Button("עריכה") {}
+                    Button("עריכה") { onEdit?() }
                         .buttonStyle(.dewySecondary)
                         .frame(width: 100)
                 } else {
@@ -126,6 +165,9 @@ struct ProfileHeader: View {
             .padding(.top, -42)
             Text(person.name).font(.dewy(20, .semibold))
             Text(verbatim: "@\(person.handle)").captionStyle()
+            if let bio, isMe {
+                Text(bio).font(.dewy(14)).foregroundStyle(Theme.ink)
+            }
             if let line = isMe ? journey : person.journey {
                 Label(line, systemImage: "flag.checkered")
                     .font(.dewy(13, .medium))
@@ -141,6 +183,20 @@ struct ProfileHeader: View {
             FlowLayout {
                 ForEach(skinTags ?? person.skin, id: \.self) { Chip(title: $0) }
             }
+        }
+    }
+
+    @ViewBuilder
+    private var avatarView: some View {
+        if let avatar, isMe {
+            Image(uiImage: avatar)
+                .resizable()
+                .scaledToFill()
+                .frame(width: 72, height: 72)
+                .clipShape(Circle())
+                .overlay(Circle().stroke(.white, lineWidth: 3))
+        } else {
+            FaceAvatar(index: person.face, size: 72, ring: true)
         }
     }
 
@@ -291,5 +347,105 @@ struct SettingsView: View {
         .navigationTitle("הגדרות")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
+    }
+}
+
+/// Basic profile editing: photo, name, username, a short line about yourself, and the public progress line.
+struct EditProfileSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var handle = ""
+    @State private var bio = ""
+    @State private var sharesProgress = true
+    @State private var newAvatar: UIImage?
+    @State private var removeAvatar = false
+    @State private var pickerItem: PhotosPickerItem?
+
+    private var shownAvatar: UIImage? { newAvatar ?? (removeAvatar ? nil : model.avatar) }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    VStack(spacing: 10) {
+                        Group {
+                            if let shownAvatar {
+                                Image(uiImage: shownAvatar).resizable().scaledToFill()
+                            } else {
+                                FaceAvatar(index: model.me.face, size: 88)
+                            }
+                        }
+                        .frame(width: 88, height: 88)
+                        .clipShape(Circle())
+                        PhotosPicker(selection: $pickerItem, matching: .images) {
+                            Text(shownAvatar == nil ? "בחירת תמונה מהגלריה" : "החלפת התמונה").font(.dewy(14, .medium))
+                        }
+                        if shownAvatar != nil {
+                            Button("הסרת התמונה", role: .destructive) {
+                                newAvatar = nil
+                                removeAvatar = true
+                            }
+                            .font(.dewy(13))
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .buttonStyle(.borderless)
+                }
+
+                Section("פרטים") {
+                    TextField("שם", text: $name)
+                    HStack(spacing: 2) {
+                        TextField("שם משתמש", text: $handle)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .environment(\.layoutDirection, .leftToRight)
+                        Text(verbatim: "@").foregroundStyle(Theme.muted)
+                    }
+                    TextField("כמה מילים עלייך (לא חובה)", text: $bio, axis: .vertical)
+                        .lineLimit(2...4)
+                }
+
+                Section {
+                    Toggle("להציג \"אני ביום X מתוך Y\"", isOn: $sharesProgress)
+                } header: {
+                    Text("פרופיל ציבורי")
+                } footer: {
+                    Text("תמונות הפנים מהסריקות לא מוצגות בפרופיל.")
+                }
+            }
+            .tint(Theme.sageDeep)
+            .navigationTitle("עריכת פרופיל")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("ביטול") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("שמירה") {
+                        model.updateProfile(name: name, handle: handle, bio: bio, avatar: newAvatar,
+                                            removeAvatar: removeAvatar, sharesProgress: sharesProgress)
+                        dismiss()
+                    }
+                    .fontWeight(.semibold)
+                }
+            }
+            .onAppear {
+                name = model.me.name
+                handle = model.me.handle
+                bio = model.profileBio ?? ""
+                sharesProgress = model.sharesProgress
+            }
+            .onChange(of: pickerItem) { _, item in
+                guard let item else { return }
+                Task {
+                    if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
+                        newAvatar = image
+                        removeAvatar = false
+                    }
+                    pickerItem = nil
+                }
+            }
+        }
     }
 }

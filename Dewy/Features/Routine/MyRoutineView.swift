@@ -116,29 +116,26 @@ struct MyRoutineView: View {
         return part == .morning ? (log?.morning ?? false) : (log?.evening ?? false)
     }
 
+    /// Tapping anywhere on the row ticks the step; only the small info button opens the details.
     private func stepRow(_ step: RoutineStep, number: Int) -> some View {
         let done = model.doneSteps.contains(step.id)
         return HStack(spacing: 10) {
             Button {
                 withAnimation(.snappy) { model.toggleStep(step) }
             } label: {
-                ZStack {
-                    Circle()
-                        .fill(done ? Theme.iris : .clear)
-                        .overlay(Circle().stroke(done ? Theme.iris : Theme.chipBorder, lineWidth: 1))
-                    if done {
-                        Image(systemName: "checkmark").font(.dewy(11, .bold)).foregroundStyle(.white)
-                    } else {
-                        Text("\(number)").font(.dewy(12))
-                    }
-                }
-                .frame(width: 26, height: 26)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(done ? "בוטל סימון" : "סימון כבוצע")
-
-            Button { selectedStep = step } label: {
                 HStack(spacing: 10) {
+                    ZStack {
+                        Circle()
+                            .fill(done ? Theme.iris : .clear)
+                            .overlay(Circle().stroke(done ? Theme.iris : Theme.chipBorder, lineWidth: 1))
+                        if done {
+                            Image(systemName: "checkmark").font(.dewy(11, .bold)).foregroundStyle(.white)
+                        } else {
+                            Text("\(number)").font(.dewy(12))
+                        }
+                    }
+                    .frame(width: 26, height: 26)
+
                     ProductTile(product: step.product, size: 42, corner: 9)
                     VStack(alignment: .leading, spacing: 1) {
                         Text("\(step.slot) · \(step.product.name)")
@@ -156,17 +153,30 @@ struct MyRoutineView: View {
                                 .foregroundStyle(supply.shouldReorder ? Theme.rose : Theme.muted)
                         }
                     }
-                    Spacer()
-                    Image(systemName: "info.circle").foregroundStyle(Theme.faint)
+                    Spacer(minLength: 0)
                 }
                 .foregroundStyle(Theme.ink)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .sensoryFeedback(.selection, trigger: done)
+            .accessibilityLabel("\(step.slot), \(step.product.name)")
+            .accessibilityValue(done ? "בוצע" : "לא בוצע")
+            .accessibilityHint("הקשה מסמנת את השלב")
+
+            Button { selectedStep = step } label: {
+                Image(systemName: "info.circle")
+                    .font(.dewy(18))
+                    .foregroundStyle(Theme.muted)
+                    .frame(width: 40, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("פרטים על \(step.product.name)")
         }
         .padding(.vertical, 8)
         // Done steps turn iris on a lavender band (no strike-through line).
-        .padding(.horizontal, 8)
+        .padding(.leading, 8)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(done ? Theme.sage : .clear))
         .animation(.snappy, value: done)
     }
