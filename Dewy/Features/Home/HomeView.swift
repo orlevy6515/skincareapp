@@ -206,8 +206,8 @@ struct StageDetailSheet: View {
                 HStack(spacing: 10) {
                     ProductTile(product: step.product, size: 40)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(step.slot).captionStyle()
-                        Text(step.product.brand + " · " + step.product.name).font(.dewy(13)).lineLimit(2)
+                        Text(step.slot + " · " + step.product.brand).captionStyle()
+                        Text(step.product.name).font(.dewy(13)).lineLimit(2)
                     }
                     Spacer(minLength: 4)
                     if carriedOn.contains(step.product.id) {

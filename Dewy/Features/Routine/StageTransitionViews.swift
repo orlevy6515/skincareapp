@@ -137,6 +137,9 @@ struct StageCompleteView: View {
     @State private var nextFocus: ConcernGroup?
     @State private var shareImage: Image?
     @State private var scanSkipped = false
+    @State private var pendingScan: PendingScan?
+
+    private struct PendingScan { let analysis: FaceAnalysis? }
 
     private let improvementOptions = ["פחות אדמומיות", "עור זוהר יותר", "פחות פצעונים", "נקבוביות קטנות", "גוון אחיד", "פחות שומני", "פחות יובש"]
 
@@ -173,6 +176,15 @@ struct StageCompleteView: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 90)
         }
+        .onAppear {
+            guard let pending = pendingScan else { return }
+            pendingScan = nil
+            Task {
+                // Let the camera screen finish sliding away first.
+                try? await Task.sleep(for: .seconds(0.5))
+                withAnimation { model.recordStageScan(pending.analysis) }
+            }
+        }
     }
 
     // Not ready: what is missing and why waiting is worth it.
@@ -202,8 +214,9 @@ struct StageCompleteView: View {
             .dewyCard()
 
             NavigationLink {
+                // Kept until this screen is visible again, so the score card appears (and counts up) in view.
                 CaptureView(path: .constant([]), onAnalysis: { analysis in
-                    withAnimation { model.recordStageScan(analysis) }
+                    pendingScan = PendingScan(analysis: analysis)
                 })
             } label: {
                 Label("לסריקת הפנים", systemImage: "camera.viewfinder")
@@ -224,7 +237,7 @@ struct StageCompleteView: View {
                         ? "העור השתנה במהלך השלב. כמה שאלות קצרות, ולפיהן נבנה את השלב הבא מחדש."
                         : "הסריקה נשמרה ועדכנה את פרופיל העור. עכשיו כמה שאלות קצרות על מה שהמצלמה לא רואה.")
             if let before = model.previousScan, let after = model.stageScan {
-                SkinScoreCard(before: before, after: after, first: model.scans.first, delay: 1.8)
+                SkinScoreCard(before: before, after: after, first: model.scans.first, delay: 0.8)
             }
 
             SubTitle("1. איך העור עכשיו, לעומת תחילת השלב?")
