@@ -30,6 +30,8 @@ enum Recommender {
         let humid: Bool
         let sensitive: Bool
         let verySensitive: Bool
+        let polluted: Bool
+        let strongSun: Bool
     }
 
     /// `focus` is the area the stage treats; by default the person's most urgent one.
@@ -65,7 +67,9 @@ enum Recommender {
             dry: skin == "יבש" || (q.severity["dryness"] ?? 0) >= 2,
             humid: q.cityClimate.humidity >= 60,
             sensitive: sensitive,
-            verySensitive: verySensitive
+            verySensitive: verySensitive,
+            polluted: q.cityClimate.pollution == .high,
+            strongSun: q.cityClimate.uv >= 8 || q.sunHabit.hasPrefix("הרבה בחוץ")
         )
     }
 
@@ -130,6 +134,8 @@ enum Recommender {
             if p.isStrong { s -= 1.0 }
             if p.has("fragrance") { s -= 0.4 }
         }
+        if pr.polluted && (p.has("vitc") || p.has("niacinamide")) { s += 0.6 }
+        if pr.strongSun && p.category == "הגנה" && !p.keyActive.contains("50") { s -= 0.6 }
         s += 0.3 * Double(p.rating - 4) + min(log10(Double(max(p.reviews, 1))) / 10, 0.4)
         return s
     }
@@ -193,7 +199,7 @@ enum Recommender {
         let heroIsExfoliant = hero?.isExfoliant ?? false
 
         // Cleansing
-        if !q.isChild && (full || q.makeup == "כל יום") {
+        if !q.isChild && (full || q.makeup == "כל יום" || (pr.polluted && !minimal)) {
             add("oil", "ניקוי שמן", ranked(["ניקוי"]) { $0.has("oil") }, am: false, pm: true, drop: 2)
         }
         add("cleanser", "ניקוי", ranked(["ניקוי"]) { !$0.has("oil") }, am: true, pm: true, drop: nil)
@@ -318,6 +324,10 @@ enum Recommender {
         if !treats.isEmpty { parts.append("מטפל ב: " + treats.joined(separator: ", ") + ".") }
         parts.append(p.why)
         switch slot {
+        case "ניקוי" where pr.polluted:
+            parts.append("זיהום האוויר ב\(q.city) גבוה היום, אז בערב מנקים פעמיים.")
+        case "ניקוי שמן" where pr.polluted:
+            parts.append("שמן ניקוי מסיר חלקיקי זיהום וקרם הגנה שנשארים על העור.")
         case "ניקוי" where pr.sensitive:
             parts.append("בחרנו ניקוי עדין כי העור שלך מגיב בקלות.")
         case "קרם" where pr.humid && (p.has("light") || p.has("gel")):
@@ -330,6 +340,8 @@ enum Recommender {
                          : "מדד UV \(q.cityClimate.uv) ב\(q.city). לחדש כל שעתיים בחוץ.")
         case "טיפול":
             parts.append("זה הטיפול המרכזי של השלב.")
+        case "סרום" where pr.polluted && (p.has("vitc") || p.has("niacinamide")):
+            parts.append("נוגדי חמצון עוזרים לעור מול זיהום האוויר.")
         default:
             break
         }

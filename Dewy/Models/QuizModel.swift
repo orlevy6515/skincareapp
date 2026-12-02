@@ -123,7 +123,9 @@ final class QuizAnswers {
     var pregnancy = "לא"
     var conditions: Set<String> = []
 
-    var city = "תל אביב"
+    var city = "ישראל"   // filled from the location, never asked
+    /// Live weather and air quality, when the person shared their location.
+    var localEnvironment: LocalEnvironment?
     var sunHabit = "מורחת קרם הגנה בבוקר ולא מחדשת"
     var water = "משתדלת, לא תמיד מצליחה"
     var sleep = "6–7 שעות"
@@ -222,12 +224,19 @@ final class QuizAnswers {
         return flags
     }
 
-    var cityClimate: (uv: Int, humidity: Int, note: String) {
+    var cityClimate: Climate {
+        if let e = localEnvironment {
+            return Climate(uv: Int(e.uvMax.rounded()), humidity: e.humidity, pollution: e.pollution,
+                           temperature: Int(e.temperature.rounded()), aqi: e.aqi, isLive: true)
+        }
         switch city {
-        case "תל אביב", "חיפה", "נתניה", "אשדוד": (9, 72, "לחות גבוהה: מרקמים קלילים, ג׳ל וקרם הגנה שלא משמין")
-        case "ירושלים", "צפת": (8, 45, "יבש וקר בחורף: לחות עשירה יותר ומחסום עור")
-        case "באר שבע", "אילת": (11, 25, "שמש חזקה ואוויר יבש: הגנה גבוהה וחידוש כל שעתיים")
-        default: (9, 60, "שמש חזקה רוב השנה: קרם הגנה יומי")
+        case "תל אביב", "חיפה", "אשדוד": return Climate(uv: 9, humidity: 72, pollution: .moderate)
+        case "נתניה": return Climate(uv: 9, humidity: 72, pollution: .low)
+        case "ירושלים": return Climate(uv: 8, humidity: 45, pollution: .moderate)
+        case "צפת": return Climate(uv: 8, humidity: 45, pollution: .low)
+        case "באר שבע": return Climate(uv: 11, humidity: 25, pollution: .high)
+        case "אילת": return Climate(uv: 11, humidity: 25, pollution: .low)
+        default: return Climate(uv: 9, humidity: 60, pollution: .moderate)
         }
     }
 

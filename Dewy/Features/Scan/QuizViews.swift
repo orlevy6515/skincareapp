@@ -212,9 +212,8 @@ struct QuizStepView: View {
             }
 
         case .climate:
-            QuizTitle("איפה את גרה?", "מדד ה־UV והלחות באזור משנים את המרקמים וההגנה שנמליץ עליהם.")
-            CityPicker(selection: $quiz.city)
-            ClimateCard(climate: quiz.cityClimate)
+            QuizTitle("נתאים את השגרה למזג האוויר שלך", "קרינת UV, לחות וזיהום אוויר משנים את המרקמים, ההגנה והניקוי שנמליץ עליהם.")
+            LocalClimateView(quiz: quiz)
             SubTitle("מה הכי מתאר אותך מול השמש?")
             SingleChoice(options: ["הרבה בחוץ, אורח חיים פעיל", "מורחת קרם הגנה בבוקר ולא מחדשת", "מקפידה לחדש כל כמה שעות", "לא משתמשת בקרם הגנה"], selection: $quiz.sunHabit)
 
@@ -655,38 +654,85 @@ struct SeverityGrid: View {
     }
 }
 
-struct CityPicker: View {
-    @Binding var selection: String
-    private let cities = ["תל אביב", "ירושלים", "חיפה", "באר שבע", "נתניה", "אשדוד", "צפת", "אילת", "אחר"]
+/// Asks for location permission (the system prompt) and works out the city, weather and air quality by itself.
+/// Nothing is asked by hand: without permission we fall back to typical Israeli values.
+struct LocalClimateView: View {
+    @Bindable var quiz: QuizAnswers
+    @State private var service = LocationService()
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(cities, id: \.self) { city in
-                    Button { selection = city } label: { Chip(title: city, kind: selection == city ? .selected : .plain, systemImage: selection == city ? "location.fill" : nil) }
-                        .buttonStyle(.plain)
+        VStack(alignment: .leading, spacing: 10) {
+            switch service.state {
+            case .locating, .loading:
+                HStack(spacing: 10) {
+                    ProgressView().tint(Theme.iris)
+                    Text(service.state == .locating ? "מאתרים את האזור שלך..." : "בודקים מזג אוויר וזיהום אוויר...")
+                        .font(.system(size: 14))
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .dewyCard(padding: 14)
+            case .denied:
+                InfoNote(title: "בלי גישה למיקום", text: "נשתמש בממוצע לישראל: שמש חזקה רוב השנה ולחות בינונית. אפשר לאשר מיקום בהגדרות בכל רגע.")
+            case .failed(let text):
+                InfoNote(title: "לא הצלחנו לבדוק את מזג האוויר", text: text)
+                Button("לנסות שוב") { load() }.buttonStyle(.dewySecondary)
+            case .idle, .done:
+                EmptyView()
+            }
+
+            if quiz.localEnvironment == nil && service.state == .idle {
+                Button { load() } label: { Label("אישור גישה למיקום", systemImage: "location.fill") }
+                    .buttonStyle(.dewyPrimary)
+            }
+
+            ClimateCard(climate: quiz.cityClimate, place: quiz.localEnvironment?.city ?? "ממוצע לישראל")
+
+            Label("המיקום משמש רק לנתוני מזג אוויר. נשלח מיקום מעוגל לקילומטר, והוא לא נשמר.", systemImage: "lock")
+                .font(.system(size: 11.5))
+                .foregroundStyle(Theme.muted)
+        }
+        .task { if quiz.localEnvironment == nil { load() } }
+    }
+
+    private func load() {
+        Task {
+            if let env = await service.fetch() {
+                withAnimation(.snappy) {
+                    quiz.localEnvironment = env
+                    quiz.city = env.city
                 }
             }
-            .padding(1)
         }
     }
 }
 
 struct ClimateCard: View {
-    let climate: (uv: Int, humidity: Int, note: String)
+    let climate: Climate
+    var place: String = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label(place, systemImage: climate.isLive ? "location.fill" : "map")
+                    .font(.system(size: 14, weight: .semibold))
+                Spacer()
+                if climate.isLive { Chip(title: "נתונים של היום", kind: .ai, systemImage: "dot.radiowaves.left.and.right") }
+            }
             HStack(spacing: 0) {
-                metric("sun.max", "\(climate.uv)", "מדד UV")
+                if let t = climate.temperature {
+                    metric("thermometer.medium", "\(t)°", "טמפרטורה")
+                    Divider().frame(height: 36)
+                }
+                metric("sun.max", "\(climate.uv)", "UV מקסימלי")
                 Divider().frame(height: 36)
                 metric("humidity", "\(climate.humidity)%", "לחות")
                 Divider().frame(height: 36)
-                metric("aqi.medium", "בינוני", "זיהום אוויר")
+                metric("aqi.medium", climate.pollution.title, climate.aqi.map { "זיהום · AQI \($0)" } ?? "זיהום אוויר")
             }
             Label(climate.note, systemImage: "sparkles")
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.sageText)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .dewyCard(padding: 12)
     }
@@ -695,7 +741,7 @@ struct ClimateCard: View {
         VStack(spacing: 2) {
             Image(systemName: icon).foregroundStyle(Theme.muted)
             Text(value).font(.system(size: 18, weight: .light)).monospacedDigit()
-            Text(label).font(.system(size: 10.5)).foregroundStyle(Theme.muted)
+            Text(label).font(.system(size: 10.5)).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity)
     }
@@ -806,8 +852,9 @@ struct QuizSummaryView: View {
                 SubTitle("מה עוד לקחנו בחשבון")
                 FlowLayout(spacing: 6) {
                     Chip(title: quiz.ageBand)
-                    Chip(title: quiz.city, systemImage: "location")
+                    Chip(title: quiz.localEnvironment?.city ?? "ישראל", systemImage: "location")
                     Chip(title: "UV \(quiz.cityClimate.uv)", systemImage: "sun.max")
+                    Chip(title: "זיהום \(quiz.cityClimate.pollution.title)", systemImage: "aqi.medium")
                     Chip(title: quiz.routineStyle)
                     Chip(title: "עד \(shekels(Int(quiz.budget)))")
                     if quiz.fragranceFree { Chip(title: "בלי בישום") }
