@@ -55,6 +55,9 @@ struct MyRoutineView: View {
                     .font(.dewy(11))
                     .foregroundStyle(Theme.muted)
 
+                WeekStrip(days: model.lastWeek)
+                    .padding(.vertical, 4)
+
                 Picker("זמן", selection: $model.daypart) {
                     ForEach(Daypart.allCases) { part in
                         Text("\(part.rawValue) · \(model.doneCount(for: part))/\(model.steps(for: part).count)").tag(part)
@@ -63,7 +66,19 @@ struct MyRoutineView: View {
                 .pickerStyle(.segmented)
                 .padding(.vertical, 4)
 
-                VStack(spacing: 0) {
+                Color.clear.frame(height: 0)
+                    .sensoryFeedback(.success, trigger: partComplete(model.daypart)) { _, now in now }
+                if partComplete(model.daypart) {
+                    Label("שגרת ה\(model.daypart.rawValue) הושלמה · סומנה בהתקדמות היומית", systemImage: "checkmark.circle.fill")
+                        .font(.dewy(13, .medium))
+                        .foregroundStyle(Theme.sageText)
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: 12).fill(Theme.sage))
+                        .transition(.opacity.combined(with: .scale(scale: 0.95)))
+                }
+
+                VStack(spacing: 2) {
                     let steps = model.steps(for: model.daypart)
                     ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
                         stepRow(step, number: index + 1)
@@ -97,6 +112,11 @@ struct MyRoutineView: View {
         }
     }
 
+    private func partComplete(_ part: Daypart) -> Bool {
+        let log = model.dayLog[DayKey.key()]
+        return part == .morning ? (log?.morning ?? false) : (log?.evening ?? false)
+    }
+
     private func stepRow(_ step: RoutineStep, number: Int) -> some View {
         let done = model.doneSteps.contains(step.id)
         return HStack(spacing: 10) {
@@ -105,8 +125,8 @@ struct MyRoutineView: View {
             } label: {
                 ZStack {
                     Circle()
-                        .fill(done ? Theme.ink : .clear)
-                        .overlay(Circle().stroke(done ? Theme.ink : Theme.chipBorder, lineWidth: 1))
+                        .fill(done ? Theme.iris : .clear)
+                        .overlay(Circle().stroke(done ? Theme.iris : Theme.chipBorder, lineWidth: 1))
                     if done {
                         Image(systemName: "checkmark").font(.dewy(11, .bold)).foregroundStyle(.white)
                     } else {
@@ -124,7 +144,7 @@ struct MyRoutineView: View {
                     VStack(alignment: .leading, spacing: 1) {
                         Text("\(step.slot) · \(step.product.name)")
                             .font(.dewy(14, .semibold))
-                            .strikethrough(done)
+                            .foregroundStyle(done ? Theme.sageText : Theme.ink)
                         Text(step.amount).font(.dewy(11)).foregroundStyle(Theme.muted)
                         if let found = ActiveFamily.of(step.product) {
                             let level = model.ladders[found.family]?.level ?? 1
@@ -146,7 +166,10 @@ struct MyRoutineView: View {
             .buttonStyle(.plain)
         }
         .padding(.vertical, 8)
-        .opacity(done ? 0.5 : 1)
+        // Done steps turn iris on a lavender band (no strike-through line).
+        .padding(.horizontal, 8)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(done ? Theme.sage : .clear))
+        .animation(.snappy, value: done)
     }
 
     private var successCard: some View {
