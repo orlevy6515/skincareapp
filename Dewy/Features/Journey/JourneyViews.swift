@@ -319,7 +319,7 @@ struct ToleranceCheckSheet: View {
         } else if check.isCalm {
             GuruCard(title: "שבוע רגוע",
                      text: model.levelUpBlocker(family) == nil
-                        ? "העור מוכן לעלות רמה. אפשר לעלות ממסך הבית, מתי שתרצי."
+                        ? "העור מוכן לעלות רמה. אפשר לעלות מעמוד הפרופיל, בכרטיס החומרים הפעילים, מתי שתרצי."
                         : "כל שבוע רגוע מקרב את הרמה הבאה. " + (model.levelUpBlocker(family) ?? ""))
         } else {
             GuruCard(title: "נשארים ברמה הזו",
