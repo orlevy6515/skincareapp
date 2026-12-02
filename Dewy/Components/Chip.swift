@@ -25,7 +25,7 @@ struct Chip: View {
 
     private var foreground: Color {
         switch kind {
-        case .plain: Color(hex: 0x4A4643)
+        case .plain: Color(hex: 0x3F3E4A)
         case .selected: .white
         case .ai: Theme.sageText
         }
@@ -33,7 +33,7 @@ struct Chip: View {
 
     private var background: Color {
         switch kind {
-        case .plain: .clear
+        case .plain: Theme.card
         case .selected: Theme.ink
         case .ai: Theme.sage
         }
@@ -41,7 +41,7 @@ struct Chip: View {
 
     private var border: Color {
         switch kind {
-        case .plain: Theme.chipBorder
+        case .plain: Theme.card
         case .selected: Theme.ink
         case .ai: Theme.sage
         }

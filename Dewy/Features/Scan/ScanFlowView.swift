@@ -33,25 +33,28 @@ struct ScanIntroView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("סריקת עור").font(.system(size: 26, weight: .semibold)).padding(.top, 8)
-                HStack(spacing: 12) {
-                    Image(systemName: "viewfinder")
-                        .font(.system(size: 28, weight: .light))
-                        .frame(width: 56, height: 56)
-                        .background(RoundedRectangle(cornerRadius: 16).fill(.white))
-                    VStack(alignment: .leading, spacing: 3) {
-                        Chip(title: "חינם", kind: .ai)
-                        Text("סריקה בכ־30 שניות").font(.system(size: 16, weight: .bold))
-                        Text("צילום סלפי באור יום, בלי איפור").captionStyle()
+                ZStack(alignment: .bottomLeading) {
+                    AuroraBackground()
+                    VStack(alignment: .leading, spacing: 10) {
+                        GlassTile(corner: 22) {
+                            Image(systemName: "viewfinder")
+                                .font(.system(size: 30, weight: .light))
+                                .foregroundStyle(.white)
+                                .frame(width: 72, height: 72)
+                        }
+                        Spacer()
+                        Text("סריקת עור חכמה").font(Theme.display(34)).foregroundStyle(.white)
+                        Text("30 שניות · חינם · התמונה נשארת בטלפון").font(.system(size: 15)).foregroundStyle(.white.opacity(0.9))
                     }
+                    .padding(22)
                 }
-                .padding(16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 22).fill(
-                    LinearGradient(colors: [Theme.stone, Theme.sage], startPoint: .topLeading, endPoint: .bottomTrailing)))
+                .frame(height: 320)
+                .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
+                .padding(.top, 8)
+                .riseIn()
 
                 VStack(alignment: .leading, spacing: 10) {
-                    bullet("sparkles", "ה־AI מסמן על התמונה מה הוא רואה: אדמומיות, שומניות, כתמים ועוד")
+                    bullet("sparkles", "ניתוח לפי אזורי הפנים: ברק, אדמומיות, פצעונים, כתמים, מרקם ועיגולים")
                     bullet("list.bullet.clipboard", "שאלון קצר שכבר ממולא לפי הסריקה. את רק מאשרת או מתקנת")
                     bullet("drop", "מקבלים שגרה בשלבים, עם הסבר לכל מוצר")
                 }
@@ -74,10 +77,16 @@ struct ScanIntroView: View {
     }
 
     private func bullet(_ icon: String, _ text: String) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: icon).frame(width: 22).foregroundStyle(Theme.sageDeep)
+        HStack(alignment: .center, spacing: 12) {
+            Image(systemName: icon)
+                .font(.system(size: 15))
+                .foregroundStyle(Theme.iris)
+                .frame(width: 36, height: 36)
+                .background(Circle().fill(Theme.sage))
             Text(text).font(.subheadline)
+            Spacer(minLength: 0)
         }
+        .dewyCard(padding: 12)
     }
 }
 
@@ -139,7 +148,7 @@ struct CheckRow: View {
         Button { isOn.toggle() } label: {
             HStack(alignment: .top, spacing: 10) {
                 RoundedRectangle(cornerRadius: 7)
-                    .fill(isOn ? Theme.ink : .white)
+                    .fill(isOn ? Theme.iris : .white)
                     .overlay(RoundedRectangle(cornerRadius: 7).stroke(isOn ? Theme.ink : Theme.chipBorder, lineWidth: 1.5))
                     .overlay {
                         if isOn { Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(.white) }

@@ -12,7 +12,7 @@ struct DewyApp: App {
                 .environment(\.locale, Locale(identifier: "he_IL"))
                 .environment(\.layoutDirection, .rightToLeft)
                 .preferredColorScheme(.light)
-                .tint(Theme.ink)
+                .tint(Theme.iris)
         }
     }
 }
@@ -68,30 +68,31 @@ struct MainTabView: View {
 }
 
 struct SplashView: View {
+    @State private var shown = false
+
     var body: some View {
         ZStack {
-            Theme.porcelain.ignoresSafeArea()
-            VStack(spacing: 18) {
-                DropLogo()
-                    .stroke(Theme.ink, style: StrokeStyle(lineWidth: 1.2, lineJoin: .round))
-                    .frame(width: 44, height: 56)
-                Text(verbatim: "DEWY")
-                    .font(.system(size: 40, weight: .ultraLight))
-                    .tracking(7)
-                    .foregroundStyle(Theme.ink)
-                Text("טיפוח קוריאני, בהתאמה אישית")
-                    .font(.footnote)
-                    .foregroundStyle(Theme.muted)
+            AuroraBackground().ignoresSafeArea()
+            VStack(spacing: 22) {
+                GlassTile(corner: 44) {
+                    DropLogo()
+                        .stroke(.white, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                        .frame(width: 48, height: 62)
+                        .frame(width: 150, height: 150)
+                }
+                .scaleEffect(shown ? 1 : 0.86)
+                Text(verbatim: "dewy")
+                    .font(.system(size: 34, weight: .medium))
+                    .tracking(1)
+                    .foregroundStyle(.white)
+                Text("טיפוח קוריאני בהתאמה אישית,\nשאפשר לסמוך עליו")
+                    .font(.system(size: 20, weight: .regular))
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.white.opacity(0.92))
             }
-            VStack {
-                Spacer()
-                Text(verbatim: "SEOUL · TEL AVIV")
-                    .font(.caption2)
-                    .tracking(2)
-                    .foregroundStyle(Theme.faint)
-                    .padding(.bottom, 40)
-            }
+            .opacity(shown ? 1 : 0)
         }
+        .onAppear { withAnimation(.spring(response: 0.7, dampingFraction: 0.8)) { shown = true } }
     }
 }
 

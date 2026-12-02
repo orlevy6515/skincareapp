@@ -22,15 +22,16 @@ struct QuizStepView: View {
             VStack(alignment: .leading, spacing: 0) {
                 hero
                 VStack(alignment: .leading, spacing: 12) {
+                    GrabHandle().padding(.top, -6)
                     QuizProgress(current: index, total: QuizStep.allCases.count) { i in
                         withAnimation(.snappy) { model.quizIndex = i }
                     }
-                    content
+                    content.riseIn(delay: 0.05)
                 }
                 .padding(16)
                 .padding(.bottom, 8)
                 .background(
-                    UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24)
+                    UnevenRoundedRectangle(topLeadingRadius: 32, topTrailingRadius: 32, style: .continuous)
                         .fill(Theme.porcelain)
                 )
                 .offset(y: -24)
@@ -67,12 +68,15 @@ struct QuizStepView: View {
             .overlay {
                 AssetPhoto(name: "quiz_\(step.rawValue)") {
                     AssetPhoto(name: Photos.face(step.heroIndex)) {
-                        LinearGradient(colors: [Theme.stone, Theme.sage], startPoint: .topLeading, endPoint: .bottomTrailing)
+                        AuroraBackground()
                             .overlay(alignment: .bottom) {
-                                Image(systemName: heroSymbol)
-                                    .font(.system(size: 44, weight: .ultraLight))
-                                    .foregroundStyle(Theme.ink.opacity(0.45))
-                                    .padding(.bottom, 48)
+                                GlassTile(corner: 24) {
+                                    Image(systemName: heroSymbol)
+                                        .font(.system(size: 30, weight: .light))
+                                        .foregroundStyle(.white)
+                                        .frame(width: 76, height: 76)
+                                }
+                                .padding(.bottom, 52)
                             }
                     }
                 }
@@ -229,7 +233,7 @@ struct QuizStepView: View {
             OptionCard(title: "שגרה מאוזנת", subtitle: "4–5 שלבים, בוקר וערב", icon: "5.circle", isSelected: quiz.routineStyle == "שגרה מאוזנת") { quiz.routineStyle = "שגרה מאוזנת" }
             OptionCard(title: "טקס מלא", subtitle: "7 שלבים ויותר, בסגנון קוריאני", icon: "7.circle", isSelected: quiz.routineStyle == "טקס מלא") { quiz.routineStyle = "טקס מלא" }
             SubTitle("תקציב לשלב (4–8 שבועות)")
-            Slider(value: $quiz.budget, in: 150...700, step: 10).tint(Theme.ink)
+            Slider(value: $quiz.budget, in: 150...700, step: 10).tint(Theme.iris)
             HStack {
                 Text("₪150").captionStyle()
                 Spacer()
@@ -254,7 +258,7 @@ struct QuizProgress: View {
         HStack(spacing: 4) {
             ForEach(0..<total, id: \.self) { i in
                 Capsule()
-                    .fill(i <= current ? Theme.ink : Theme.track)
+                    .fill(i <= current ? AnyShapeStyle(Theme.auroraText) : AnyShapeStyle(Theme.track))
                     .frame(height: 3)
                     .padding(.vertical, 8)
                     .contentShape(Rectangle())
@@ -277,8 +281,8 @@ struct QuizTitle: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.system(size: 24, weight: .light))
-            if let subtitle { Text(subtitle).font(.subheadline).foregroundStyle(Theme.muted) }
+            Text(title).font(Theme.display(30)).fixedSize(horizontal: false, vertical: true)
+            if let subtitle { Text(subtitle).font(.system(size: 16)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true) }
         }
         .padding(.bottom, 4)
     }
@@ -324,7 +328,8 @@ struct OptionCard: View {
                     Image(systemName: icon)
                         .font(.system(size: 18, weight: .light))
                         .frame(width: 36, height: 36)
-                        .background(Circle().fill(isSelected ? Theme.stone : Theme.warm))
+                        .foregroundStyle(isSelected ? Theme.iris : Theme.ink)
+                        .background(Circle().fill(.white))
                 }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title).font(.system(size: 15, weight: isSelected ? .semibold : .regular))
@@ -333,8 +338,9 @@ struct OptionCard: View {
                 Spacer(minLength: 4)
                 if let badge { Chip(title: badge, kind: .ai, systemImage: "sparkles") }
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 20))
-                    .foregroundStyle(isSelected ? Theme.ink : Theme.chipBorder)
+                    .font(.system(size: 22))
+                    .foregroundStyle(isSelected ? Theme.iris : Theme.chipBorder)
+                    .contentTransition(.symbolEffect(.replace))
             }
             .foregroundStyle(Theme.ink)
             .multilineTextAlignment(.leading)
@@ -366,7 +372,7 @@ struct SingleChoice: View {
                             .padding(.vertical, 12)
                             .padding(.horizontal, 6)
                             .foregroundStyle(selection == option ? .white : Theme.ink)
-                            .background(RoundedRectangle(cornerRadius: 12).fill(selection == option ? Theme.ink : .white))
+                            .background(RoundedRectangle(cornerRadius: 12).fill(selection == option ? Theme.iris : Theme.card))
                             .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line, lineWidth: Theme.hairline))
                     }
                     .buttonStyle(.plain)
@@ -418,7 +424,7 @@ struct IconGrid: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 18)
                     .foregroundStyle(on ? .white : Theme.ink)
-                    .background(RoundedRectangle(cornerRadius: 14).fill(on ? Theme.ink : .white))
+                    .background(RoundedRectangle(cornerRadius: 14).fill(on ? Theme.iris : Theme.card))
                     .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.line, lineWidth: Theme.hairline))
                     .overlay(alignment: .topTrailing) {
                         if option.0 == aiPick {
@@ -580,7 +586,7 @@ struct SeverityRow: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 7)
                         .foregroundStyle(value == level ? .white : Theme.ink)
-                        .background(RoundedRectangle(cornerRadius: 9).fill(value == level ? Theme.ink : Theme.warm))
+                        .background(RoundedRectangle(cornerRadius: 9).fill(value == level ? Theme.iris : Theme.card))
                     }
                     .buttonStyle(.plain)
                 }
@@ -708,7 +714,7 @@ struct RankingPicker: View {
                 Button { withAnimation(.snappy) { quiz.toggleRank(group) } } label: {
                     HStack(spacing: 12) {
                         ZStack {
-                            Circle().fill(rank != nil ? Theme.ink : Theme.warm).frame(width: 34, height: 34)
+                            Circle().fill(rank != nil ? AnyShapeStyle(Theme.iris) : AnyShapeStyle(Color.white)).frame(width: 34, height: 34)
                             if let rank {
                                 Text("\(rank + 1)").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
                             } else {

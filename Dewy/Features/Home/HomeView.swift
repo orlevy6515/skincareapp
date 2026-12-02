@@ -43,11 +43,12 @@ struct HomeView: View {
 
     private var header: some View {
         HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("בוקר טוב, \(Mock.me.name) · שלב \(model.currentStage.id) מתוך \(model.stages.count)")
-                    .captionStyle()
-                Text("\(model.currentStage.name) · שבוע \(model.dayInStage / 7 + 1)")
-                    .font(.system(size: 26, weight: .semibold))
+            VStack(alignment: .leading, spacing: 4) {
+                (Text(greeting + ", ") + Text(Mock.me.name).foregroundStyle(Theme.auroraText))
+                    .font(Theme.display(32))
+                Text("שלב \(model.currentStage.id) מתוך \(model.stages.count) · \(model.currentStage.name) · שבוע \(model.dayInStage / 7 + 1)")
+                    .font(.system(size: 14))
+                    .foregroundStyle(Theme.muted)
             }
             Spacer()
             VStack(spacing: 0) {
@@ -58,10 +59,21 @@ struct HomeView: View {
             }
             .foregroundStyle(.white)
             .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .background(RoundedRectangle(cornerRadius: 12).fill(Theme.ink))
+            .padding(.vertical, 7)
+            .background(Capsule().fill(LinearGradient(colors: [Theme.aurora[0], Theme.aurora[2]], startPoint: .leading, endPoint: .trailing)))
         }
         .padding(.top, 8)
+        .riseIn()
+    }
+
+    private var greeting: String {
+        let hour = Calendar.current.component(.hour, from: .now)
+        switch hour {
+        case 5..<12: return "בוקר טוב"
+        case 12..<17: return "צהריים טובים"
+        case 17..<21: return "ערב טוב"
+        default: return "לילה טוב"
+        }
     }
 
     private var todayCard: some View {
@@ -117,16 +129,19 @@ struct HomeView: View {
 
 struct ProgressRing: View {
     let progress: Double
-    var lineWidth: CGFloat = 2
+    var lineWidth: CGFloat = 4
+    @State private var shown = 0.0
 
     var body: some View {
         ZStack {
-            Circle().stroke(Theme.line, lineWidth: lineWidth)
+            Circle().stroke(Theme.track, lineWidth: lineWidth)
             Circle()
-                .trim(from: 0, to: min(1, max(0, progress)))
-                .stroke(Theme.ink, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .trim(from: 0, to: min(1, max(0, progress)) * shown)
+                .stroke(AngularGradient(colors: Theme.aurora + [Theme.aurora[0]], center: .center),
+                        style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
         }
+        .onAppear { withAnimation(.easeOut(duration: 0.9)) { shown = 1 } }
     }
 }
 
