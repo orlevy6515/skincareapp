@@ -10,18 +10,16 @@ struct RoutineOfferView: View {
     @State private var showCheckout = false
     @State private var addMasks = false
 
-    private var steps: [RoutineStep] {
-        let all = part == .morning ? Mock.morning : Mock.evening
-        // A minimalist routine keeps only the essentials: cleanse, moisturize, protect.
-        if model.quiz.routineStyle == "מינימליסטית" {
-            return all.filter { ["ניקוי", "קרם", "SPF"].contains($0.slot) }
-        }
-        return all
-    }
+    private var routine: Recommender.Routine { Recommender.routine(for: model.quiz) }
+
+    private var steps: [RoutineStep] { part == .morning ? routine.morning : routine.evening }
 
     private var total: Int {
-        let all = Mock.morning + Mock.evening.filter { e in !Mock.morning.contains { $0.product.id == e.product.id } }
-        return all.reduce(0) { $0 + (chosen[$1.id] ?? $1.product).price } + (addMasks ? 24 : 0)
+        var seen = Set<String>()
+        let products = (routine.morning + routine.evening)
+            .map { chosen[$0.id] ?? $0.product }
+            .filter { seen.insert($0.id).inserted }
+        return products.reduce(0) { $0 + $1.price } + (addMasks ? 24 : 0)
     }
 
     var body: some View {
@@ -47,7 +45,7 @@ struct RoutineOfferView: View {
                 .pickerStyle(.segmented)
 
                 HStack(alignment: .firstTextBaseline) {
-                    Text("\(steps.count) שלבים · כ־4 דקות").captionStyle()
+                    Text("\(steps.count) שלבים · תקציב עד \(shekels(Int(model.quiz.budget)))").captionStyle()
                     Spacer()
                     Text("סה״כ לשלב ").captionStyle()
                     Text(shekels(total)).font(.system(size: 18, weight: .medium)).monospacedDigit()
@@ -106,49 +104,53 @@ struct RoutineOfferView: View {
 
     private func stepCard(_ step: RoutineStep, number: Int) -> some View {
         let product = chosen[step.id] ?? step.product
-        return VStack(alignment: .leading, spacing: 6) {
+        let reason = chosen[step.id] == nil ? (step.reason ?? product.why) : product.why
+        return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                ProductTile(product: product, size: 42, corner: 11)
+                ProductTile(product: product, size: 52, corner: 12)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("\(number). \(step.slot) · \(product.brand)").captionStyle()
-                    Text(product.name).font(.system(size: 14, weight: .bold))
-                    Text(product.keyActive).font(.system(size: 11)).foregroundStyle(Theme.muted)
+                    Text(product.name).font(.system(size: 15, weight: .bold))
+                    Text("\(product.keyActive) · \(step.amount)").font(.system(size: 11)).foregroundStyle(Theme.muted).lineLimit(2)
                 }
-                Spacer()
+                Spacer(minLength: 4)
                 Text(shekels(product.price)).font(.system(size: 14, weight: .medium)).monospacedDigit()
             }
-            if !product.why.isEmpty {
-                Label(product.why, systemImage: "sparkles")
-                    .font(.system(size: 11.5))
+            if !reason.isEmpty {
+                Label(reason, systemImage: "sparkles")
+                    .font(.system(size: 12))
                     .foregroundStyle(Theme.sageText)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if !step.alternatives.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        if chosen[step.id] != nil {
-                            altButton(step: step, product: step.product, tradeOff: "המקורי")
-                        }
-                        ForEach(step.alternatives.filter { $0.product.id != product.id }) { alt in
-                            altButton(step: step, product: alt.product, tradeOff: alt.tradeOff)
-                        }
-                    }
+                Text("חלופות").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.muted)
+                if chosen[step.id] != nil {
+                    altRow(step: step, product: step.product, tradeOff: "ההמלצה המקורית")
+                }
+                ForEach(step.alternatives.filter { $0.product.id != product.id }) { alt in
+                    altRow(step: step, product: alt.product, tradeOff: alt.tradeOff)
                 }
             }
         }
         .dewyCard(padding: 10, highlighted: chosen[step.id] != nil)
     }
 
-    private func altButton(step: RoutineStep, product: Product, tradeOff: String) -> some View {
+    private func altRow(step: RoutineStep, product: Product, tradeOff: String) -> some View {
         Button {
             withAnimation { chosen[step.id] = product.id == step.product.id ? nil : product }
         } label: {
-            VStack(alignment: .leading, spacing: 1) {
-                Text("חלופה: \(product.name)").font(.system(size: 11, weight: .bold)).lineLimit(1)
-                Text("\(product.brand) · \(shekels(product.price)) · \(tradeOff)").font(.system(size: 10.5)).foregroundStyle(Theme.muted).lineLimit(1)
+            HStack(spacing: 8) {
+                ProductTile(product: product, size: 32, corner: 7)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(product.name).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                    Text(tradeOff).font(.system(size: 11)).foregroundStyle(Theme.muted).lineLimit(1)
+                }
+                Spacer(minLength: 4)
+                Text(shekels(product.price)).font(.system(size: 12)).monospacedDigit()
+                Image(systemName: "arrow.left.arrow.right").font(.system(size: 11)).foregroundStyle(Theme.muted)
             }
-            .padding(.horizontal, 8).padding(.vertical, 5)
-            .background(RoundedRectangle(cornerRadius: 12).fill(Theme.warm))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.chipBorder, style: StrokeStyle(lineWidth: 1, dash: [3, 2])))
+            .padding(.horizontal, 8).padding(.vertical, 6)
+            .background(RoundedRectangle(cornerRadius: 10).fill(Theme.warm))
             .foregroundStyle(Theme.ink)
         }
         .buttonStyle(.plain)

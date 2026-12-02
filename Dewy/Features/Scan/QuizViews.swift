@@ -45,12 +45,17 @@ struct QuizStepView: View {
 
     private var hero: some View {
         Color.clear
-            .frame(height: 240)
+            .frame(height: 280)
             .overlay {
                 AssetPhoto(name: "quiz_\(step.rawValue)") {
                     AssetPhoto(name: Photos.face(step.heroIndex)) {
                         LinearGradient(colors: [Theme.stone, Theme.sage], startPoint: .topLeading, endPoint: .bottomTrailing)
-                            .overlay(Image(systemName: heroSymbol).font(.system(size: 56, weight: .ultraLight)).foregroundStyle(Theme.ink.opacity(0.5)))
+                            .overlay(alignment: .bottom) {
+                                Image(systemName: heroSymbol)
+                                    .font(.system(size: 48, weight: .ultraLight))
+                                    .foregroundStyle(Theme.ink.opacity(0.45))
+                                    .padding(.bottom, 56)
+                            }
                     }
                 }
             }
@@ -432,7 +437,7 @@ struct AIConfirmList: View {
 
             let questions = Mock.aiFindings.filter(\.isQuestion)
             if !questions.isEmpty {
-                SubTitle("לא בטוחים, תעזרי לנו")
+                SubTitle("כאן נשמח לעזרה שלך")
                 ForEach(questions) { f in
                     if let c = Taxonomy.concern(f.concernID) {
                         VStack(alignment: .leading, spacing: 8) {

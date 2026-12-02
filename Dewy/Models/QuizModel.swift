@@ -15,7 +15,7 @@ enum ConcernGroup: String, CaseIterable, Identifiable {
     case pigment = "כתמים וגוון"
     case aging = "סימני גיל"
     case texture = "נקבוביות ומרקם"
-    case hydration = "יובש ולחות"
+    case hydration = "לחות ושומניות"
     case redness = "אדמומיות ורגישות"
     case eyes = "אזור העיניים"
     var id: String { rawValue }

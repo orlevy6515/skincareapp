@@ -68,10 +68,10 @@ enum Mock {
     // MARK: Scan
 
     static let findings: [Finding] = [
-        Finding(title: "שומניות T", x: 0.50, y: 0.30, color: Theme.ink, confidence: 0.86),
+        Finding(title: "שומניות T", x: 0.50, y: 0.36, color: Theme.ink, confidence: 0.86),
         Finding(title: "אדמומיות", x: 0.32, y: 0.60, color: Theme.rose, confidence: 0.74),
         Finding(title: "כהות", x: 0.66, y: 0.47, color: Theme.muted, confidence: 0.58),
-        Finding(title: "פצעון", x: 0.56, y: 0.78, color: Theme.rose, confidence: 0.81),
+        Finding(title: "פצעון", x: 0.55, y: 0.70, color: Theme.rose, confidence: 0.81),
     ]
 
     /// Mock AI scan result in the spec's Finding shape.

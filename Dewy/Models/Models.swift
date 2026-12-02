@@ -26,13 +26,15 @@ enum Daypart: String, CaseIterable, Identifiable {
 }
 
 struct RoutineStep: Identifiable, Hashable {
-    let id: String
+    var id: String
     let slot: String          // ניקוי, טונר, סרום...
-    let product: Product
+    var product: Product
     let amount: String        // how much / how to apply
     var daysLeftNote: String? = nil
     var needsReorder = false
     var alternatives: [Alternative] = []
+    /// Personal "why this for you", written from the user's answers.
+    var reason: String? = nil
 }
 
 struct Alternative: Identifiable, Hashable {
