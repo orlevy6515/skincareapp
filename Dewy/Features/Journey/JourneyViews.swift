@@ -319,7 +319,7 @@ struct ToleranceCheckSheet: View {
         } else if check.isCalm {
             GuruCard(title: "שבוע רגוע",
                      text: model.levelUpBlocker(family) == nil
-                        ? "העור מוכן לעלות רמה. אפשר לעלות מעמוד הפרופיל, בכרטיס החומרים הפעילים, מתי שתרצי."
+                        ? "העור מוכן לעלות רמה. הכפתור מחכה לך בעמוד הבית ובכרטיס החומרים הפעילים בפרופיל."
                         : "כל שבוע רגוע מקרב את הרמה הבאה. " + (model.levelUpBlocker(family) ?? ""))
         } else {
             GuruCard(title: "נשארים ברמה הזו",
@@ -712,5 +712,84 @@ struct SkinScoreCard: View {
         }
         if gain == 0 { return "העור שומר על ההישג. לפעמים השינוי מתגלה רק בשלב הבא." }
         return "ירידה קטנה מאז הסריקה הקודמת. זה קורה כשמכניסים חומרים חדשים, או בתאורה שונה. השלב הבא יותאם לזה."
+    }
+}
+
+// MARK: - Level-up nudge
+
+/// On Home: after weeks at the same level, ask for the weekly check, then push to the next level once the skin is ready.
+/// Never pushes a level the skin isn't ready for; "not now" brings it back later, a little firmer each time.
+struct LevelUpNudgeCard: View {
+    @Environment(AppModel.self) private var model
+    @Binding var checking: ActiveFamily?
+    @State private var leveled: (family: ActiveFamily, level: Int)?
+
+    var body: some View {
+        if let leveled {
+            celebration(leveled.family, leveled.level)
+        } else if let nudge = model.levelUpNudge {
+            card(nudge)
+        }
+    }
+
+    private func card(_ nudge: LevelUpNudge) -> some View {
+        let family = nudge.family
+        let now = family.level(nudge.progress.level)
+        let next = family.level(nudge.progress.level + 1)
+        let weeks = nudge.weeksAtLevel
+        let weeksText = weeks == 1 ? "שבוע" : "\(weeks) שבועות"
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Label(nudge.ready ? "הגיע הזמן לעלות רמה" : "בדיקה שבועית · \(family.short)",
+                      systemImage: nudge.ready ? "arrow.up.circle.fill" : "checklist")
+                    .font(.dewy(15, .semibold))
+                    .foregroundStyle(nudge.ready ? Theme.iris : Theme.ink)
+                Spacer()
+                Text("רמה \(nudge.progress.level) מתוך \(nudge.cap)").font(.dewy(12, .medium)).monospacedDigit()
+            }
+            LadderBar(level: nudge.progress.level, total: family.levels.count, cap: nudge.cap)
+
+            if nudge.ready {
+                Text("\(weeksText) על \(now.strength), \(now.frequency), והעור רגוע. כשנשארים באותה רמה העור מתרגל והשיפור נעצר. הרמה הבאה: \(next.strength), \(next.frequency).")
+                    .font(.dewy(13))
+                if nudge.postponed >= 2 {
+                    GuruCard(title: "כבר דחית פעמיים",
+                             text: "העור שלך עמד בכל התנאים כבר כמה שבועות. רוב מי שעולה רמה בשלב הזה רואה את השינוי הבא תוך חודש. אם משהו מדאיג אותך, אפשר לעשות קודם בדיקה שבועית.")
+                }
+                Button("לעלות לרמה \(nudge.progress.level + 1) · +\(Rewards.pointsLevelUp) נקודות") {
+                    let level = nudge.progress.level + 1
+                    withAnimation {
+                        model.levelUp(family)
+                        leveled = (family, level)
+                    }
+                }
+                .buttonStyle(.dewyPrimary)
+                Button("עוד שבוע באותה רמה") { withAnimation { model.snoozeLevelUp(nudge) } }
+                    .buttonStyle(.dewySecondary)
+            } else {
+                Text("\(weeksText) על \(now.strength). בדיקה של 20 שניות: כל שבוע רגוע מקרב אותך לרמה הבאה. \(model.levelUpBlocker(family) ?? "")")
+                    .font(.dewy(13))
+                Button("לבדיקה השבועית") { checking = family }
+                    .buttonStyle(.dewyPrimary)
+                Button("אחר כך") { withAnimation { model.snoozeLevelUp(nudge) } }
+                    .font(.dewy(13))
+                    .foregroundStyle(Theme.muted)
+                    .frame(maxWidth: .infinity)
+            }
+        }
+        .dewyCard()
+    }
+
+    private func celebration(_ family: ActiveFamily, _ level: Int) -> some View {
+        let now = family.level(level)
+        return VStack(alignment: .leading, spacing: 8) {
+            Label("עלית לרמה \(level) ב\(family.title)!", systemImage: "sparkles")
+                .font(.dewy(16, .semibold)).foregroundStyle(Theme.iris)
+            Text("+\(Rewards.pointsLevelUp) נקודות. מעכשיו: \(now.strength), \(now.frequency). אם המוצר מתחלף, נציע אותו בחבילה הבאה או בחנות. שום דבר לא נשלח בלי שתבחרי. אם העור מגיב חזק, נרד רמה בלי בעיה.")
+                .font(.dewy(13))
+            Button("מעולה") { withAnimation { leveled = nil } }
+                .buttonStyle(.dewySecondary)
+        }
+        .dewyCard()
     }
 }

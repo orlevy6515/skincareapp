@@ -114,6 +114,8 @@ enum Rewards {
     static var warnAfterDays: Int { pointsExpireAfterDays - (warningsBefore.max() ?? 14) }
     static let pointsPerRoutine = 5
     static let pointsPerfectWeek = 50
+    /// Going up a dose level is the hardest step, so it earns the most.
+    static let pointsLevelUp = 100
 
     /// The benefit of stage `index` (0-based) out of `count`; the last stage always gets the gift set.
     static func forStage(_ index: Int, of count: Int) -> RewardKind {
@@ -186,6 +188,20 @@ enum ReminderScheduler {
         content.sound = .default
         center.add(UNNotificationRequest(identifier: "dewy.reorder", content: content,
                                          trigger: UNTimeIntervalNotificationTrigger(timeInterval: Double(inDays) * 86_400, repeats: false)))
+    }
+
+    /// One reminder for the dose ladders: the next weekly check, or a nudge when a level is waiting.
+    static func scheduleLadder(_ nudge: (title: String, body: String, at: Date)?, allowed: Bool) {
+        center.removePendingNotificationRequests(withIdentifiers: ["dewy.ladder"])
+        guard allowed, let nudge else { return }
+        let interval = nudge.at.timeIntervalSinceNow
+        guard interval > 60 else { return }
+        let content = UNMutableNotificationContent()
+        content.title = nudge.title
+        content.body = nudge.body
+        content.sound = .default
+        center.add(UNNotificationRequest(identifier: "dewy.ladder", content: content,
+                                         trigger: UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)))
     }
 
     private static func add(id: String, hour: Int, minute: Int, title: String, body: String) {

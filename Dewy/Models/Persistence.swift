@@ -37,6 +37,8 @@ struct SavedState: Codable {
     var profileUpdatedBy: String?
     var scans: [ScanRecord]?
     var stageRoutines: [Int: StageRoutine]?
+    var levelUpSnoozed: [ActiveFamily: Date]?
+    var levelUpPostponed: [ActiveFamily: Int]?
 }
 
 struct QuizSnapshot: Codable {

@@ -5,6 +5,7 @@ struct HomeView: View {
     @State private var showSuccess = false
     @State private var showIrritation = false
     @State private var selectedStage: Stage?
+    @State private var toleranceCheck: ActiveFamily?
 
     var body: some View {
         @Bindable var model = model
@@ -24,6 +25,7 @@ struct HomeView: View {
                             selectedStage = stage
                         }
                     }
+                    LevelUpNudgeCard(checking: $toleranceCheck)
                     ReminderPromptCard()
                     Button {
                         showIrritation = true
@@ -46,6 +48,9 @@ struct HomeView: View {
             .sheet(isPresented: $model.celebratePerfectWeek) { PerfectWeekSheet().presentationDetents([.medium]) }
             .sheet(isPresented: $showSuccess) { SuccessSheet() }
             .sheet(isPresented: $showIrritation) { IrritationSheet() }
+            .sheet(item: $toleranceCheck) { family in
+                ToleranceCheckSheet(family: family).presentationDetents([.large])
+            }
             .sheet(item: $selectedStage) { stage in
                 StageDetailSheet(stage: stage)
                     .presentationDetents(stage.status == .locked ? [.medium] : [.medium, .large])

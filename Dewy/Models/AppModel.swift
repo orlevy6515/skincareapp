@@ -50,6 +50,9 @@ final class AppModel {
     var sharesProgress = true
     var disliked: Set<String> = []
     var ladders: [ActiveFamily: ActiveProgress] = Mock.demoLadders
+    /// "Not now" on a level-up nudge: hidden until this date, and how many times it was put off.
+    var levelUpSnoozed: [ActiveFamily: Date] = [:]
+    var levelUpPostponed: [ActiveFamily: Int] = [:]
     /// When the skin profile last changed, and from where (the scan, a re-fit questionnaire).
     var profileUpdatedAt: Date?
     var profileUpdatedBy: String?
@@ -102,6 +105,8 @@ final class AppModel {
         profileUpdatedBy = s.profileUpdatedBy
         scans = s.scans ?? scans
         stageRoutines = s.stageRoutines ?? stageRoutines
+        levelUpSnoozed = s.levelUpSnoozed ?? [:]
+        levelUpPostponed = s.levelUpPostponed ?? [:]
         rollover()
     }
 
@@ -118,7 +123,7 @@ final class AppModel {
             pointsAwarded: pointsAwarded, sharesProgress: sharesProgress, disliked: disliked, ladders: ladders,
             supplyStart: supplyStart, pendingPackage: pendingPackage,
             profileUpdatedAt: profileUpdatedAt, profileUpdatedBy: profileUpdatedBy, scans: scans,
-            stageRoutines: stageRoutines))
+            stageRoutines: stageRoutines, levelUpSnoozed: levelUpSnoozed, levelUpPostponed: levelUpPostponed))
     }
 
     /// Back to the demo data, for testing from scratch.
@@ -154,6 +159,8 @@ final class AppModel {
         profileUpdatedBy = nil
         scans = Mock.demoScans
         stageRoutines = Mock.demoStageRoutines
+        levelUpSnoozed = [:]
+        levelUpPostponed = [:]
         expiredPoints = nil
         selectedTab = .home
     }
@@ -209,6 +216,7 @@ final class AppModel {
             expiredPoints = points
             points = 0
         }
+        scheduleLadderReminder()
         save()
     }
 
@@ -480,7 +488,55 @@ final class AppModel {
         progress.record(check)
         ladders[family] = progress
         markActive()
+        scheduleLadderReminder()
         save()
+    }
+
+    /// The one ladder to push on Home right now, if any: a level waiting beats a check due.
+    var levelUpNudge: LevelUpNudge? {
+        guard packageState == .active, !ActiveFamily.barrierCompromised(quiz) else { return nil }
+        var checkDue: LevelUpNudge?
+        for item in activeLadders {
+            guard let progress = ladders[item.family], progress.level < item.cap else { continue }
+            if let until = levelUpSnoozed[item.family], until > .now { continue }
+            let postponed = levelUpPostponed[item.family] ?? 0
+            if levelUpBlocker(item.family) == nil {
+                return LevelUpNudge(family: item.family, progress: progress, cap: item.cap, ready: true, postponed: postponed)
+            }
+            if progress.checkDue && checkDue == nil {
+                checkDue = LevelUpNudge(family: item.family, progress: progress, cap: item.cap, ready: false, postponed: postponed)
+            }
+        }
+        return checkDue
+    }
+
+    /// "Not now": a waiting level comes back in a week, a due check in two days.
+    func snoozeLevelUp(_ nudge: LevelUpNudge) {
+        let days = nudge.ready ? 7 : 2
+        levelUpSnoozed[nudge.family] = Calendar.current.date(byAdding: .day, value: days, to: .now)
+        if nudge.ready { levelUpPostponed[nudge.family, default: 0] += 1 }
+        scheduleLadderReminder()
+        save()
+    }
+
+    /// Re-arms the ladder notification: three days after a level became available, otherwise the next weekly check.
+    func scheduleLadderReminder() {
+        let evening = Calendar.current.date(bySettingHour: reminders.eveningHour, minute: reminders.eveningMinute, second: 0, of: .now) ?? .now
+        func at(daysFromNow days: Int) -> Date { Calendar.current.date(byAdding: .day, value: days, to: evening) ?? evening }
+        var next: (title: String, body: String, at: Date)?
+        for item in activeLadders {
+            guard let progress = ladders[item.family], progress.level < item.cap else { continue }
+            if levelUpBlocker(item.family) == nil {
+                let snoozed = levelUpSnoozed[item.family].map { max(0, DayKey.daysBetween(.now, $0)) } ?? 3
+                next = ("הרמה הבאה מחכה לך", "העור רגוע כבר כמה שבועות. הגיע הזמן לעלות לרמה \(progress.level + 1) ב\(item.family.title).",
+                        at(daysFromNow: max(1, snoozed)))
+                break
+            }
+            let due = max(1, 7 - DayKey.daysBetween(progress.lastCheck ?? progress.since, .now))
+            let candidate = ("בדיקה שבועית: \(item.family.short)", "20 שניות. כל שבוע רגוע מקרב אותך לרמה הבאה.", at(daysFromNow: due))
+            if next == nil || candidate.2 < next!.at { next = candidate }
+        }
+        ReminderScheduler.scheduleLadder(next, allowed: reminders.allowed)
     }
 
     /// What still stands between the person and the next level, or nil when they may go up (spec 5.8):
@@ -510,6 +566,11 @@ final class AppModel {
         progress.since = .now
         progress.calmWeeks = 0
         ladders[family] = progress
+        levelUpSnoozed[family] = nil
+        levelUpPostponed[family] = nil
+        points += Rewards.pointsLevelUp
+        markActive()
+        scheduleLadderReminder()
         save()
     }
 

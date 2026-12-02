@@ -118,6 +118,19 @@ enum ActiveFamily: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+/// A push on Home to keep climbing: the weekly check when it is due, or the next level once the skin is ready.
+struct LevelUpNudge: Identifiable {
+    let family: ActiveFamily
+    let progress: ActiveProgress
+    let cap: Int
+    /// True when every condition for the next level is met; false when the weekly check is due.
+    let ready: Bool
+    /// How many times the person already said "not now" to this level.
+    let postponed: Int
+    var id: ActiveFamily { family }
+    var weeksAtLevel: Int { max(1, progress.daysAtLevel / 7) }
+}
+
 struct LadderItem: Identifiable {
     let family: ActiveFamily
     let progress: ActiveProgress
