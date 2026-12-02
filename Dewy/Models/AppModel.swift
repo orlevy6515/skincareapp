@@ -37,6 +37,8 @@ final class AppModel {
 
     // Account: created on first launch. Demo only: kept on the phone, no server, the password is never stored.
     var hasAccount = false
+    /// Changes on every new account, so the app's screens start fresh (no navigation left open).
+    var sessionID = UUID()
     var accountEmail: String?
 
     func createAccount(name: String, email: String) {
@@ -50,6 +52,7 @@ final class AppModel {
     /// End of the first-launch flow: into the app, on the account page.
     func completeOnboarding() {
         hasAccount = true
+        sessionID = UUID()
         selectedTab = .profile
         markProfileUpdated(by: "סריקה ושאלון")
         save()

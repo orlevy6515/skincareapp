@@ -416,7 +416,7 @@ struct AnalysisView: View {
                 }
 
                 HStack(spacing: 12) {
-                    Text("\(analysis?.skinScore ?? 78)").font(.dewy(44, .ultraLight))
+                    Text("\(analysis?.skinScore ?? model.scans.last?.skinScore ?? 77)").font(.dewy(44, .ultraLight))
                     VStack(alignment: .leading) {
                         Text("ציון עור").font(.dewy(15, .semibold))
                         Text(analysis.map { "נראה כמו עור \($0.suggestedSkinType)" } ?? "תוצאת הדגמה: עור מעורב, רגישות קלה").captionStyle()

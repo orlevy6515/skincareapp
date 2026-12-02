@@ -51,6 +51,7 @@ struct RootView: View {
         ZStack {
             if model.hasAccount {
                 MainTabView()
+                    .id(model.sessionID)
                     .transition(.opacity)
             } else {
                 OnboardingView()

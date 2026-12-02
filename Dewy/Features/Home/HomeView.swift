@@ -62,7 +62,7 @@ struct HomeView: View {
     private var header: some View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 4) {
-                (Text(greeting + ", ") + Text(Mock.me.name).foregroundStyle(Theme.auroraText))
+                (Text(greeting + ", ") + Text(model.me.name).foregroundStyle(Theme.auroraText))
                     .font(Theme.display(32))
                 Text("שלב \(model.currentStage.id) מתוך \(model.stages.count) · \(model.currentStage.name) · שבוע \(model.currentWeek)")
                     .font(.dewy(14))
