@@ -213,7 +213,8 @@ struct ActiveLaddersCard: View {
 
     private func ladderRow(_ family: ActiveFamily, _ progress: ActiveProgress, cap: Int) -> some View {
         let level = family.level(progress.level)
-        let ready = progress.readyToLevelUp(cap: cap)
+        let blocker = model.levelUpBlocker(family)
+        let ready = blocker == nil
         return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text(family.title).font(.dewy(14, .semibold))
@@ -226,7 +227,7 @@ struct ActiveLaddersCard: View {
                 Text("התקרה הבטוחה בשבילך: רמה \(cap)").font(.dewy(11)).foregroundStyle(Theme.muted)
             }
             if progress.steppedDownAt.map({ DayKey.daysBetween($0, .now) < 14 }) == true {
-                Label("ירדנו רמה בגלל גירוי. נעלה שוב אחרי שבועיים רגועים.", systemImage: "arrow.down.circle")
+                Label("ירדנו רמה בגלל גירוי. נעלה שוב רק אחרי כמה שבועות רגועים.", systemImage: "arrow.down.circle")
                     .font(.dewy(12)).foregroundStyle(Theme.rose)
             }
             if ready {
@@ -238,12 +239,9 @@ struct ActiveLaddersCard: View {
             } else if progress.checkDue {
                 Button("בדיקת סבילות שבועית · 20 שניות") { checking = family }
                     .buttonStyle(.dewySecondary)
-            } else if progress.level >= cap {
-                Text("הגעת לרמה הכי מתאימה לך. ממשיכים כאן.").font(.dewy(12)).foregroundStyle(Theme.sageText)
-            } else {
-                let weeksLeft = max(0, ActiveProgress.calmWeeksNeeded - progress.calmWeeks)
-                Text(weeksLeft > 0 ? "עוד \(weeksLeft) שבועות רגועים לרמה הבאה" : "עוד \(max(0, ActiveProgress.minDaysAtLevel - progress.daysAtLevel)) ימים ברמה הזו")
-                    .font(.dewy(12)).foregroundStyle(Theme.muted)
+            } else if let blocker {
+                Text(blocker).font(.dewy(12))
+                    .foregroundStyle(progress.level >= cap ? Theme.sageText : Theme.muted)
             }
         }
     }
@@ -320,9 +318,9 @@ struct ToleranceCheckSheet: View {
                      text: "העור הגיב חזק, אז חזרנו לרמה \(progress?.level ?? 1): \(family.level(progress?.level ?? 1).frequency). בינתיים לחות עשירה ו־SPF. אם יש נפיחות, פריחה או תגובה שנמשכת יותר משבוע, הפסיקי ופני לרופא/ת עור.")
         } else if check.isCalm {
             GuruCard(title: "שבוע רגוע",
-                     text: (progress?.readyToLevelUp(cap: family.cap(model.quiz)) ?? false)
+                     text: model.levelUpBlocker(family) == nil
                         ? "העור מוכן לעלות רמה. אפשר לעלות ממסך הבית, מתי שתרצי."
-                        : "כל שבוע רגוע מקרב את הרמה הבאה. צריך \(ActiveProgress.calmWeeksNeeded) שבועות כאלה ברצף.")
+                        : "כל שבוע רגוע מקרב את הרמה הבאה. " + (model.levelUpBlocker(family) ?? ""))
         } else {
             GuruCard(title: "נשארים ברמה הזו",
                      text: "יש סימנים קלים. נשארים באותה רמה ובאותה תדירות, ובודקים שוב בעוד שבוע.")

@@ -68,11 +68,11 @@ enum Mock {
         return log
     }
 
-    /// Demo: vitamin C at level 1 for 18 days, one calm week so far and a weekly check due.
+    /// Demo: vitamin C at level 1, three calm weeks so far (a strength step needs four) and a weekly check due.
     static var demoLadders: [ActiveFamily: ActiveProgress] {
-        let since = Calendar.current.date(byAdding: .day, value: -17, to: .now) ?? .now
+        let since = Calendar.current.date(byAdding: .day, value: -24, to: .now) ?? .now
         let checked = Calendar.current.date(byAdding: .day, value: -8, to: .now)
-        return [.vitaminC: ActiveProgress(level: 1, since: since, calmWeeks: 1, lastCheck: checked)]
+        return [.vitaminC: ActiveProgress(level: 1, since: since, calmWeeks: 3, lastCheck: checked)]
     }
 
     /// Demo: the stage 3 bottles were opened 17 days ago, the sunscreen and cleanser earlier, so the sunscreen is running low.

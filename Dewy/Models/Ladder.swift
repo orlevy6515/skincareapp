@@ -79,23 +79,41 @@ enum ActiveFamily: String, Codable, CaseIterable, Identifiable {
         return nil
     }
 
-    /// The highest level that is safe for this person; 0 means not at all.
+    /// Sensitive skin or rosacea: lower caps, and vitamin C only as a gentle derivative.
+    static func isSensitive(_ q: QuizAnswers) -> Bool {
+        Recommender.profile(q).sensitive || q.conditions.contains("רוזציאה") || (q.severity["rosacea"] ?? 0) > 0
+    }
+
+    /// A damaged barrier pauses every ladder: no level-ups until it has recovered.
+    static func barrierCompromised(_ q: QuizAnswers) -> Bool { (q.severity["compromised_barrier"] ?? 0) > 0 }
+
+    /// Pure vitamin C (ascorbic acid) as opposed to a gentler derivative.
+    static func isPureVitaminC(_ p: Product) -> Bool { p.has("vitc") && !p.keyActive.contains("נגזרת") }
+
+    /// The highest level that is safe for this person; 0 means not at all (spec 5.8).
     func cap(_ q: QuizAnswers) -> Int {
-        let pr = Recommender.profile(q)
         let onIsotretinoin = q.prescriptions.contains("רואקוטן")
         if q.isChild || onIsotretinoin { return 0 }
+        let sensitive = Self.isSensitive(q)
         switch self {
         case .retinoid:
             if q.isPregnant || q.isTeen { return 0 }
-            return pr.verySensitive ? 2 : pr.sensitive ? 3 : 4
+            return sensitive ? 2 : 4
         case .vitaminC:
-            return pr.verySensitive ? 1 : (pr.sensitive || q.isTeen) ? 2 : 3
+            return sensitive ? 1 : q.isTeen ? 2 : 3
         case .acids:
-            if pr.verySensitive { return 1 }
-            return (q.isPregnant || q.isTeen || pr.sensitive) ? 2 : 3
+            // Teens: AHA only at level 1 (the gentle toner); full-strength BHA waits.
+            if q.isTeen { return 1 }
+            if sensitive { return 2 }
+            return q.isPregnant ? 2 : 3
         case .azelaic:
-            return pr.verySensitive ? 2 : 3
+            return sensitive ? 2 : 3
         }
+    }
+
+    /// Calm weeks needed before the next level: 3 when only the frequency goes up, 4 when the strength does.
+    func calmWeeksNeeded(from level: Int) -> Int {
+        level < levels.count && self.level(level + 1).strength != self.level(level).strength ? 4 : 3
     }
 }
 
@@ -127,8 +145,6 @@ struct ActiveProgress: Codable, Equatable {
     var lastCheck: Date? = nil
     var steppedDownAt: Date? = nil
 
-    static let calmWeeksNeeded = 2
-    static let minDaysAtLevel = 14
 
     var daysAtLevel: Int { DayKey.daysBetween(since, .now) }
     var checkDue: Bool {
@@ -136,9 +152,6 @@ struct ActiveProgress: Codable, Equatable {
         return DayKey.daysBetween(lastCheck, .now) >= 7
     }
 
-    func readyToLevelUp(cap: Int) -> Bool {
-        level < cap && calmWeeks >= Self.calmWeeksNeeded && daysAtLevel >= Self.minDaysAtLevel
-    }
 
     /// Applies a weekly check: step down on a strong reaction, count calm weeks otherwise.
     mutating func record(_ check: ToleranceCheck) {

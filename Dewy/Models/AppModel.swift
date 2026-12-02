@@ -356,9 +356,29 @@ final class AppModel {
         save()
     }
 
+    /// What still stands between the person and the next level, or nil when they may go up (spec 5.8):
+    /// enough calm weeks (3 for a frequency step, 4 for a strength step), no strong reaction and at most
+    /// two mild ones in 14 days, 80% adherence, under the safe cap, and a barrier that isn't compromised.
+    func levelUpBlocker(_ family: ActiveFamily) -> String? {
+        guard let progress = ladders[family] else { return "עוד לא התחלנו את הסולם הזה" }
+        if ActiveFamily.barrierCompromised(quiz) { return "מחסום העור פגוע, אז כל הסולמות מושהים עד שהוא מתאושש." }
+        if progress.level >= family.cap(quiz) { return "הגעת לרמה הכי מתאימה לך. ממשיכים כאן." }
+        let needed = family.calmWeeksNeeded(from: progress.level)
+        if progress.calmWeeks < needed {
+            let left = needed - progress.calmWeeks
+            return "עוד \(left) \(left == 1 ? "שבוע רגוע" : "שבועות רגועים") לרמה הבאה (צריך \(needed) ברצף)"
+        }
+        let twoWeeksAgo = Calendar.current.date(byAdding: .day, value: -14, to: .now) ?? .now
+        let recent = irritations.filter { $0.date >= twoWeeksAgo }
+        if recent.contains(where: { $0.level >= 2 }) { return "הייתה תגובה חזקה בשבועיים האחרונים. מחכים שהעור יירגע." }
+        if recent.count > 2 { return "היו כמה תגובות קלות לאחרונה. נשארים ברמה הזו עוד קצת." }
+        if !readiness.kept { return "צריך התמדה של 80% לפחות (כרגע \(readiness.adherencePercent)%)." }
+        return nil
+    }
+
     /// The person chose to go up a level. A stronger product is offered, never shipped on its own.
     func levelUp(_ family: ActiveFamily) {
-        guard var progress = ladders[family], progress.readyToLevelUp(cap: family.cap(quiz)) else { return }
+        guard var progress = ladders[family], levelUpBlocker(family) == nil else { return }
         progress.level += 1
         progress.since = .now
         progress.calmWeeks = 0

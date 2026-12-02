@@ -206,7 +206,9 @@ enum Recommender {
                         levels: [ActiveFamily: Int] = [:]) -> Routine {
         let pr = profile(q, focus: focus)
         let caps = Dictionary(uniqueKeysWithValues: ActiveFamily.allCases.map { ($0, $0.cap(q)) })
+        let derivativeOnly = ActiveFamily.isSensitive(q)
         func withinLadder(_ p: Product) -> Bool {
+            if derivativeOnly && ActiveFamily.isPureVitaminC(p) { return false }
             guard let found = ActiveFamily.of(p) else { return true }
             return found.level <= max(1, min(levels[found.family] ?? 1, caps[found.family] ?? 1))
         }
