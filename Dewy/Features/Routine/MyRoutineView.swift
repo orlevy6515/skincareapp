@@ -86,7 +86,6 @@ struct MyRoutineView: View {
                     }
                 }
 
-                ReorderCard()
 
                 successCard
 

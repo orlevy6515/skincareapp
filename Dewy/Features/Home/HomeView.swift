@@ -24,7 +24,6 @@ struct HomeView: View {
                             selectedStage = stage
                         }
                     }
-                    ReorderCard()
                     ReminderPromptCard()
                     followingStrip
                     Button {
