@@ -167,6 +167,8 @@ struct PublicProfileView: View {
 }
 
 struct SettingsView: View {
+    @Environment(AppModel.self) private var model
+    @State private var confirmReset = false
     @State private var amReminder = true
     @State private var pmReminder = true
     @State private var language = "עברית"
@@ -193,8 +195,13 @@ struct SettingsView: View {
                     .foregroundStyle(Theme.muted)
             }
             Section {
+                Button("התחלה מחדש עם נתוני הדגמה", role: .destructive) { confirmReset = true }
                 Text("גרסה 0.1 · נתוני הדגמה").captionStyle()
             }
+        }
+        .confirmationDialog("למחוק את התשובות, הסריקה והסל ולחזור לנתוני ההדגמה?", isPresented: $confirmReset, titleVisibility: .visible) {
+            Button("להתחיל מחדש", role: .destructive) { model.resetDemo() }
+            Button("ביטול", role: .cancel) {}
         }
         .tint(Theme.sageDeep)
         .navigationTitle("הגדרות")

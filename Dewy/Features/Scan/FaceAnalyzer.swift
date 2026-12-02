@@ -33,13 +33,14 @@ struct FaceAnalysis {
 /// The photo never leaves the phone. A server-side AI model can replace step 3–4 later without touching the questionnaire.
 enum FaceAnalyzer {
     enum Failure: LocalizedError {
-        case badImage, noFace, multipleFaces
+        case badImage, noFace, multipleFaces, analysisFailed
 
         var errorDescription: String? {
             switch self {
             case .badImage: "לא הצלחנו לקרוא את התמונה. נסי תמונה אחרת."
             case .noFace: "לא מצאנו פנים בתמונה. צלמי מקרוב, מול אור, בלי משקפיים."
             case .multipleFaces: "יש יותר מפנים אחד בתמונה. צלמי רק את עצמך."
+            case .analysisFailed: "לא הצלחנו לנתח את התמונה. נסי שוב, או תמונה אחרת מול אור."
             }
         }
     }
@@ -55,7 +56,14 @@ enum FaceAnalyzer {
         let W = CGFloat(cg.width), H = CGFloat(cg.height)
 
         let request = VNDetectFaceLandmarksRequest()
-        try VNImageRequestHandler(cgImage: cg, orientation: .up).perform([request])
+        #if targetEnvironment(simulator)
+        request.usesCPUOnly = true   // the Simulator has no Neural Engine context for Vision
+        #endif
+        do {
+            try VNImageRequestHandler(cgImage: cg, orientation: .up).perform([request])
+        } catch {
+            throw Failure.analysisFailed
+        }
         let faces = (request.results ?? []).filter { $0.boundingBox.width > 0.08 }
         guard !faces.isEmpty else { throw Failure.noFace }
         let sortedFaces = faces.sorted { $0.boundingBox.width > $1.boundingBox.width }

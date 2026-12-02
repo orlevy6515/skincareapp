@@ -120,6 +120,7 @@ struct ProductCard: View {
     @Environment(AppModel.self) private var model
     let product: Product
     var fit: Int? = nil
+    @State private var warning: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -137,7 +138,11 @@ struct ProductCard: View {
                 }
                 .overlay(alignment: .bottomTrailing) {
                     Button {
-                        model.addToCart(product)
+                        if let excluded = Recommender.exclusion(product, model.quiz) {
+                            warning = excluded
+                        } else {
+                            model.addToCart(product)
+                        }
                     } label: {
                         Image(systemName: "plus").font(.dewy(13, .medium))
                             .foregroundStyle(.white)
@@ -159,6 +164,23 @@ struct ProductCard: View {
         .background(RoundedRectangle(cornerRadius: Theme.radius).fill(.white))
         .overlay(RoundedRectangle(cornerRadius: Theme.radius).stroke(Theme.line, lineWidth: Theme.hairline))
         .foregroundStyle(Theme.ink)
+        .notRecommendedAlert($warning) { model.addToCart(product) }
+    }
+}
+
+extension View {
+    /// Asks before adding a product the recommender excluded for this person, and says why.
+    func notRecommendedAlert(_ reason: Binding<String?>, add: @escaping () -> Void) -> some View {
+        alert(
+            "המוצר הזה לא מומלץ לך",
+            isPresented: Binding(get: { reason.wrappedValue != nil }, set: { if !$0 { reason.wrappedValue = nil } }),
+            presenting: reason.wrappedValue
+        ) { _ in
+            Button("להוסיף בכל זאת", role: .destructive) { add() }
+            Button("ביטול", role: .cancel) {}
+        } message: { text in
+            Text("\(text).")
+        }
     }
 }
 
@@ -166,6 +188,7 @@ struct ProductDetailView: View {
     @Environment(AppModel.self) private var model
     let product: Product
     @State private var added = false
+    @State private var warning: String?
 
     var body: some View {
         ScrollView {
@@ -223,8 +246,12 @@ struct ProductDetailView: View {
                 }
 
                 Button(added ? "נוסף לסל ✓" : "הוספה לסל · \(shekels(product.price))") {
-                    model.addToCart(product)
-                    added = true
+                    if let excluded = Recommender.exclusion(product, model.quiz) {
+                        warning = excluded
+                    } else {
+                        model.addToCart(product)
+                        added = true
+                    }
                 }
                 .buttonStyle(.dewyPrimary)
                 .padding(.top, 6)
@@ -233,6 +260,10 @@ struct ProductDetailView: View {
         }
         .background(Theme.porcelain)
         .navigationBarTitleDisplayMode(.inline)
+        .notRecommendedAlert($warning) {
+            model.addToCart(product)
+            added = true
+        }
     }
 
     private func review(face: Int, name: String, skin: String, stars: Int, text: String) -> some View {

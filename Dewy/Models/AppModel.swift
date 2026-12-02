@@ -12,6 +12,7 @@ final class AppModel {
     var dayInStage = 18
     var packageState: PackageState = .active
     var packageArrivedOn = "15.11"
+    var purchasedAt: Date?
 
     // Today's routine
     var morning: [RoutineStep] = Mock.morning
@@ -37,6 +38,68 @@ final class AppModel {
     // Successes
     var successes: [SuccessEntry] = []
 
+    @ObservationIgnored let locationService = LocationService()
+
+    init() {
+        guard let s = StateStore.load() else { return }
+        stages = s.stages
+        currentStageIndex = min(s.currentStageIndex, max(0, s.stages.count - 1))
+        dayInStage = s.dayInStage
+        packageState = s.packageState
+        packageArrivedOn = s.packageArrivedOn
+        purchasedAt = s.purchasedAt
+        morning = s.morning
+        evening = s.evening
+        doneSteps = s.doneSteps
+        points = s.points
+        cart = s.cart
+        hasConsented = s.hasConsented
+        hasScanned = s.hasScanned
+        quizIndex = s.quizIndex
+        quiz.restore(s.quiz)
+    }
+
+    // MARK: Saving
+
+    func save() {
+        StateStore.save(SavedState(
+            stages: stages, currentStageIndex: currentStageIndex, dayInStage: dayInStage,
+            packageState: packageState, packageArrivedOn: packageArrivedOn, purchasedAt: purchasedAt,
+            morning: morning, evening: evening, doneSteps: doneSteps, points: points, cart: cart,
+            hasConsented: hasConsented, hasScanned: hasScanned, quizIndex: quizIndex, quiz: quiz.snapshot))
+    }
+
+    /// Back to the demo data, for testing from scratch.
+    func resetDemo() {
+        StateStore.clear()
+        stages = Mock.stages
+        currentStageIndex = 2
+        dayInStage = 18
+        packageState = .active
+        packageArrivedOn = "15.11"
+        purchasedAt = nil
+        morning = Mock.morning
+        evening = Mock.evening
+        doneSteps = []
+        points = 1_390
+        cart = []
+        hasConsented = false
+        hasScanned = false
+        quizIndex = 0
+        quiz = QuizAnswers()
+        selectedTab = .home
+    }
+
+    /// Weather and air quality where the person is. Asks for location permission once (the system prompt);
+    /// without it the recommender quietly uses typical Israeli values.
+    func refreshEnvironment() async {
+        if let env = await locationService.fetch() {
+            quiz.localEnvironment = env
+            quiz.city = env.city
+            save()
+        }
+    }
+
     // MARK: Derived
 
     var currentStage: Stage { stages[currentStageIndex] }
@@ -57,6 +120,7 @@ final class AppModel {
 
     func toggleStep(_ step: RoutineStep) {
         if doneSteps.contains(step.id) { doneSteps.remove(step.id) } else { doneSteps.insert(step.id) }
+        save()
     }
 
     func addToCart(_ product: Product, quantity: Int = 1) {
@@ -65,10 +129,12 @@ final class AppModel {
         } else {
             cart.append(CartLine(product: product, quantity: quantity))
         }
+        save()
     }
 
     func removeFromCart(_ line: CartLine) {
         cart.removeAll { $0.id == line.id }
+        save()
     }
 
     /// Stage package paid for: the counter does NOT start until the user marks it arrived.
@@ -80,6 +146,8 @@ final class AppModel {
         packageState = .awaitingDelivery
         dayInStage = 0
         points += stages[currentStageIndex].price
+        purchasedAt = .now
+        save()
     }
 
     /// A new program bought from the scan: stage 1 of the person's own plan, waiting for delivery.
@@ -92,6 +160,8 @@ final class AppModel {
         self.morning = morning
         self.evening = evening
         hasScanned = true
+        purchasedAt = .now
+        save()
     }
 
     /// "My package arrived": day 1 of the new stage starts now.
@@ -103,6 +173,7 @@ final class AppModel {
         let f = DateFormatter()
         f.dateFormat = "d.M"
         packageArrivedOn = f.string(from: .now)
+        save()
     }
 
     /// Demo helper: jump to the last day of the stage to see the completion flow.
@@ -113,5 +184,6 @@ final class AppModel {
     func checkout() {
         points += cartTotal
         cart = []
+        save()
     }
 }

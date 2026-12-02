@@ -2,7 +2,7 @@ import Foundation
 import CoreLocation
 import Observation
 
-enum PollutionLevel: Int, Comparable {
+enum PollutionLevel: Int, Comparable, Codable {
     case low, moderate, high
 
     var title: String {
@@ -24,7 +24,7 @@ enum PollutionLevel: Int, Comparable {
 }
 
 /// Weather and air quality where the person lives, measured today.
-struct LocalEnvironment: Equatable {
+struct LocalEnvironment: Equatable, Codable {
     let city: String
     let uvMax: Double
     let humidity: Int

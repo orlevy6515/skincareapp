@@ -3,7 +3,7 @@ import SwiftUI
 /// The questionnaire, one question per screen. Prefilled from the photo analysis; the user's answer always wins.
 enum QuizStep: Int, CaseIterable {
     case gender, age, skinType, feel, aiConfirm, ranking, followUp, severity,
-         reactions, currentRoutine, health, climate, lifestyle, routineStyle
+         reactions, currentRoutine, health, lifestyle, routineStyle
 
     var heroIndex: Int { rawValue % Photos.faces.count }
 }
@@ -12,6 +12,8 @@ enum QuizStep: Int, CaseIterable {
 struct QuizStepView: View {
     @Environment(AppModel.self) private var model
     @Binding var path: [ScanStep]
+
+    @State private var advancing = false
 
     private var index: Int { min(max(model.quizIndex, 0), QuizStep.allCases.count - 1) }
     private var step: QuizStep { QuizStep.allCases[index] }
@@ -64,19 +66,19 @@ struct QuizStepView: View {
 
     private var hero: some View {
         Color.clear
-            .frame(height: 210)
+            .frame(height: 250)
             .overlay {
                 AssetPhoto(name: "quiz_\(step.rawValue)") {
                     AssetPhoto(name: Photos.face(step.heroIndex)) {
                         AuroraBackground()
                             .overlay(alignment: .bottom) {
-                                GlassTile(corner: 24) {
+                                GlassTile(corner: 22) {
                                     Image(systemName: heroSymbol)
-                                        .font(.dewy(30, .light))
+                                        .font(.system(size: 26, weight: .light))
                                         .foregroundStyle(.white)
-                                        .frame(width: 76, height: 76)
+                                        .frame(width: 64, height: 64)
                                 }
-                                .padding(.bottom, 52)
+                                .padding(.bottom, 44)
                             }
                     }
                 }
@@ -94,7 +96,6 @@ struct QuizStepView: View {
         case .reactions: "exclamationmark.shield"
         case .currentRoutine: "list.bullet"
         case .health: "heart"
-        case .climate: "sun.max"
         case .lifestyle: "moon.zzz"
         case .routineStyle: "clock"
         }
@@ -118,11 +119,19 @@ struct QuizStepView: View {
         .background(.ultraThinMaterial)
     }
 
+    /// One step per tap: quick double taps used to skip a question.
     private func next() {
+        guard !advancing else { return }
+        advancing = true
+        model.save()
         if index + 1 < QuizStep.allCases.count {
             withAnimation(.snappy) { model.quizIndex = index + 1 }
         } else {
             path.append(.summary)
+        }
+        Task {
+            try? await Task.sleep(for: .milliseconds(350))
+            advancing = false
         }
     }
 
@@ -211,18 +220,14 @@ struct QuizStepView: View {
                 InfoNote(title: "שגרה בטוחה להריון ולהנקה", text: "נוריד רטינואידים מכל סוג, ונמליץ להתייעץ לפני סליצילית בריכוז גבוה או חומצה טרנקסמית.")
             }
 
-        case .climate:
-            QuizTitle("נתאים את השגרה למזג האוויר שלך", "קרינת UV, לחות וזיהום אוויר משנים את המרקמים, ההגנה והניקוי שנמליץ עליהם.")
-            LocalClimateView(quiz: quiz)
-            SubTitle("מה הכי מתאר אותך מול השמש?")
-            SingleChoice(options: ["הרבה בחוץ, אורח חיים פעיל", "מורחת קרם הגנה בבוקר ולא מחדשת", "מקפידה לחדש כל כמה שעות", "לא משתמשת בקרם הגנה"], selection: $quiz.sunHabit)
-
         case .lifestyle:
             QuizTitle("קצת על השגרה שלך", "דברים קטנים שמשפיעים על העור.")
             SubTitle("שתיית מים")
             SingleChoice(options: ["שוכחת לשתות", "משתדלת, לא תמיד מצליחה", "שותה הרבה כל היום"], selection: $quiz.water)
             SubTitle("שינה בלילה")
             SingleChoice(options: ["פחות מ־6 שעות", "6–7 שעות", "8 שעות ומעלה"], selection: $quiz.sleep, columns: 3)
+            SubTitle("מה הכי מתאר אותך מול השמש?")
+            SingleChoice(options: ["הרבה בחוץ, אורח חיים פעיל", "מורחת קרם הגנה בבוקר ולא מחדשת", "מקפידה לחדש כל כמה שעות", "לא משתמשת בקרם הגנה"], selection: $quiz.sunHabit)
             SubTitle("איפור")
             SingleChoice(options: ["כמעט אף פעם", "לפעמים", "כל יום"], selection: $quiz.makeup, columns: 3)
 
@@ -481,7 +486,15 @@ struct AIConfirmList: View {
                                         quiz.aiAnswers[f.concernID] = answer
                                         quiz.severity[f.concernID] = answer == .yes ? f.severity : 0
                                     } label: {
-                                        Chip(title: answer.rawValue, kind: quiz.aiAnswers[f.concernID] == answer ? .selected : .plain)
+                                        let on = quiz.aiAnswers[f.concernID] == answer
+                                        Text(answer.rawValue)
+                                            .font(.dewy(14, on ? .semibold : .regular))
+                                            .foregroundStyle(on ? Color.white : Theme.ink)
+                                            .frame(maxWidth: .infinity)
+                                            .padding(.vertical, 10)
+                                            .background(Capsule().fill(on ? Theme.iris : Theme.porcelain))
+                                            .overlay(Capsule().stroke(on ? Color.clear : Theme.chipBorder, lineWidth: 1))
+                                            .contentShape(Capsule())
                                     }
                                     .buttonStyle(.plain)
                                 }
@@ -654,58 +667,6 @@ struct SeverityGrid: View {
     }
 }
 
-/// Asks for location permission (the system prompt) and works out the city, weather and air quality by itself.
-/// Nothing is asked by hand: without permission we fall back to typical Israeli values.
-struct LocalClimateView: View {
-    @Bindable var quiz: QuizAnswers
-    @State private var service = LocationService()
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            switch service.state {
-            case .locating, .loading:
-                HStack(spacing: 10) {
-                    ProgressView().tint(Theme.iris)
-                    Text(service.state == .locating ? "מאתרים את האזור שלך..." : "בודקים מזג אוויר וזיהום אוויר...")
-                        .font(.dewy(14))
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .dewyCard(padding: 14)
-            case .denied:
-                InfoNote(title: "בלי גישה למיקום", text: "נשתמש בממוצע לישראל: שמש חזקה רוב השנה ולחות בינונית. אפשר לאשר מיקום בהגדרות בכל רגע.")
-            case .failed(let text):
-                InfoNote(title: "לא הצלחנו לבדוק את מזג האוויר", text: text)
-                Button("לנסות שוב") { load() }.buttonStyle(.dewySecondary)
-            case .idle, .done:
-                EmptyView()
-            }
-
-            if quiz.localEnvironment == nil && service.state == .idle {
-                Button { load() } label: { Label("אישור גישה למיקום", systemImage: "location.fill") }
-                    .buttonStyle(.dewyPrimary)
-            }
-
-            ClimateCard(climate: quiz.cityClimate, place: quiz.localEnvironment?.city ?? "ממוצע לישראל")
-
-            Label("המיקום משמש רק לנתוני מזג אוויר. נשלח מיקום מעוגל לקילומטר, והוא לא נשמר.", systemImage: "lock")
-                .font(.dewy(11.5))
-                .foregroundStyle(Theme.muted)
-        }
-        .task { if quiz.localEnvironment == nil { load() } }
-    }
-
-    private func load() {
-        Task {
-            if let env = await service.fetch() {
-                withAnimation(.snappy) {
-                    quiz.localEnvironment = env
-                    quiz.city = env.city
-                }
-            }
-        }
-    }
-}
-
 struct ClimateCard: View {
     let climate: Climate
     var place: String = ""
@@ -849,6 +810,9 @@ struct QuizSummaryView: View {
                     PhotoFindingsSummary(analysis: analysis)
                 }
 
+                SubTitle("מה זיהינו באזור שלך")
+                ClimateCard(climate: quiz.cityClimate, place: quiz.localEnvironment?.city ?? "ממוצע לישראל")
+
                 SubTitle("מה עוד לקחנו בחשבון")
                 FlowLayout(spacing: 6) {
                     Chip(title: quiz.ageBand)
@@ -888,6 +852,7 @@ struct QuizSummaryView: View {
             .padding(16)
         }
         .background(Theme.porcelain)
+        .onAppear { model.save() }
         .navigationTitle("סיכום")
         .navigationBarTitleDisplayMode(.inline)
     }

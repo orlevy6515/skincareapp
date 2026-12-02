@@ -37,8 +37,8 @@ enum Theme {
 
 // MARK: - Type
 
-/// Rubik for everything (rounded, modern, full Hebrew support) and Pacifico, a connected script, only for the "dewy" wordmark.
-/// Both are SIL Open Font License fonts bundled in Resources/Fonts.
+/// Rubik for everything (rounded, modern, full Hebrew support). SIL Open Font License, bundled in Resources/Fonts.
+/// Weights stay light: titles Regular, emphasis Medium, rarely more.
 enum DewyFonts {
     static func register() {
         let urls = Bundle.main.urls(forResourcesWithExtension: "ttf", subdirectory: nil) ?? []
@@ -50,9 +50,9 @@ enum DewyFonts {
     static func name(_ weight: Font.Weight) -> String {
         switch weight {
         case .ultraLight, .thin, .light: "Rubik-Light"
-        case .medium: "Rubik-Medium"
-        case .semibold: "Rubik-SemiBold"
-        case .bold, .heavy, .black: "Rubik-Bold"
+        case .medium, .semibold: "Rubik-Medium"
+        case .bold: "Rubik-SemiBold"
+        case .heavy, .black: "Rubik-Bold"
         default: "Rubik-Regular"
         }
     }
@@ -67,8 +67,6 @@ extension Font {
         .custom(DewyFonts.name(weight), size: size)
     }
 
-    /// The connected-script wordmark.
-    static func wordmark(_ size: CGFloat) -> Font { .custom("Pacifico-Regular", size: size) }
 }
 
 extension Color {

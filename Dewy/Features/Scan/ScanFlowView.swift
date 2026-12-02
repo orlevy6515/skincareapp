@@ -61,6 +61,10 @@ struct ScanIntroView: View {
 
                 Button(model.hasScanned ? "סריקה חדשה" : "להתחיל") {
                     path.append(model.hasConsented ? .capture : .consent)
+                    // Weather and air quality are worked out from the location, never asked.
+                    if model.quiz.localEnvironment == nil {
+                        Task { await model.refreshEnvironment() }
+                    }
                 }
                 .buttonStyle(.dewyPrimary)
                 .padding(.top, 8)
@@ -237,6 +241,11 @@ struct CaptureView: View {
                     .buttonStyle(.dewyPrimary)
                     .disabled(!ready || analyzing)
             }
+            if camera.status == .noCamera {
+                Button("להמשיך עם תוצאת הדגמה") { useDemo() }
+                    .buttonStyle(.dewyPrimary)
+                    .disabled(analyzing)
+            }
             PhotosPicker(selection: $pickerItem, matching: .images) {
                 Label("בחירת תמונה מהגלריה", systemImage: "photo")
                     .frame(maxWidth: .infinity)
@@ -277,9 +286,6 @@ struct CaptureView: View {
                     if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                 }
                 .buttonStyle(.dewySecondary)
-            } else {
-                Button("להמשיך עם תוצאת הדגמה") { useDemo() }
-                    .buttonStyle(.dewySecondary)
             }
         }
         .foregroundStyle(.white)
@@ -318,9 +324,12 @@ struct CaptureView: View {
             model.hasScanned = true
             analyzing = false
             path.append(.analysis)
+        } catch let failure as FaceAnalyzer.Failure {
+            analyzing = false
+            errorText = failure.errorDescription
         } catch {
             analyzing = false
-            errorText = error.localizedDescription
+            errorText = FaceAnalyzer.Failure.analysisFailed.errorDescription
         }
     }
 
@@ -364,8 +373,9 @@ struct AnalysisView: View {
                                 .padding(.horizontal, 8).padding(.vertical, 3)
                                 .background(Capsule().fill(.white.opacity(0.92)))
                                 .overlay(Capsule().stroke(f.color, lineWidth: Theme.hairline))
+                                .fixedSize()
                                 .onTapGesture { selected = f }
-                                .position(x: f.x > 0.5 ? geo.size.width - 50 : 50, y: y)
+                                .position(x: min(max(x, 56), geo.size.width - 56), y: min(y + 36, geo.size.height - 14))
                         }
                     }
                 }

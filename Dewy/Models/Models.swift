@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct Product: Identifiable, Hashable {
+struct Product: Identifiable, Hashable, Codable {
     let id: String
     let name: String
     let brand: String
@@ -32,7 +32,7 @@ struct Product: Identifiable, Hashable {
 }
 
 /// When a product may be used.
-enum UseTime: String, Hashable {
+enum UseTime: String, Hashable, Codable {
     case am, pm, both
 
     func fits(_ part: Daypart) -> Bool {
@@ -54,13 +54,13 @@ enum Catalog {
     static let categories = ["ניקוי", "טונר", "אסנס", "סרום", "טיפול ממוקד", "קרם", "עיניים", "הגנה", "מסכות"]
 }
 
-enum Daypart: String, CaseIterable, Identifiable {
+enum Daypart: String, CaseIterable, Identifiable, Codable {
     case morning = "בוקר"
     case evening = "ערב"
     var id: String { rawValue }
 }
 
-struct RoutineStep: Identifiable, Hashable {
+struct RoutineStep: Identifiable, Hashable, Codable {
     var id: String
     let slot: String          // ניקוי, טונר, סרום...
     var product: Product
@@ -72,19 +72,19 @@ struct RoutineStep: Identifiable, Hashable {
     var reason: String? = nil
 }
 
-struct Alternative: Identifiable, Hashable {
+struct Alternative: Identifiable, Hashable, Codable {
     var id: String { product.id }
     let product: Product
     let tradeOff: String
 }
 
-enum StageStatus: Equatable {
+enum StageStatus: Equatable, Codable {
     case done(stars: Int)
     case current
     case locked
 }
 
-enum RewardKind: Equatable {
+enum RewardKind: Equatable, Codable {
     case points(Int)
     case discount(Int)
     case gift
@@ -102,7 +102,7 @@ enum RewardKind: Equatable {
     }
 }
 
-struct Stage: Identifiable, Equatable {
+struct Stage: Identifiable, Equatable, Codable {
     let id: Int               // 1-based
     let name: String
     let weeks: Int            // 4 to 8
@@ -117,7 +117,7 @@ struct Stage: Identifiable, Equatable {
 }
 
 /// Where the current stage package is in its life cycle.
-enum PackageState: Equatable {
+enum PackageState: Equatable, Codable {
     case active                 // package arrived, day counter running
     case awaitingDelivery       // bought, day counter not started
 }
@@ -144,7 +144,7 @@ struct Finding: Identifiable {
     let confidence: Double
 }
 
-struct CartLine: Identifiable, Hashable {
+struct CartLine: Identifiable, Hashable, Codable {
     var id: String { product.id }
     let product: Product
     var quantity: Int

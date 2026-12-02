@@ -193,7 +193,13 @@ enum Recommender {
         }
 
         // The main treatment ("hero") for the concern the person chose first.
-        let heroPool = ranked(["סרום", "טיפול ממוקד"]) { !$0.has("patch") && !Set($0.concerns).isDisjoint(with: pr.mainIDs) }
+        let focusGroup = focus ?? q.mainConcernGroup
+        let heroScore: (Product) -> Double = { (scores[$0.id] ?? 0) + activeBonus($0, focusGroup) }
+        let heroCandidates = safe
+            .filter { ["סרום", "טיפול ממוקד"].contains($0.category) && !$0.has("patch") && !Set($0.concerns).isDisjoint(with: pr.mainIDs) }
+            .sorted { (heroScore($0), -$0.price) > (heroScore($1), -$1.price) }
+        let withActive = heroCandidates.filter { activeBonus($0, focusGroup) >= 1.5 }
+        let heroPool = withActive.isEmpty ? heroCandidates : withActive
         let hero = heroPool.first
         let heroIsRetinoid = hero?.isRetinoid ?? false
         let heroIsExfoliant = hero?.isExfoliant ?? false
@@ -230,7 +236,6 @@ enum Recommender {
             }
         }
 
-        let focusGroup = focus ?? q.mainConcernGroup
         let wantsEyes = full || focusGroup == .eyes || focusGroup == .aging
             || pr.goals.contains { Taxonomy.concern($0)?.group == .eyes }
         if wantsEyes && !minimal && !q.isChild && !q.isTeen {
@@ -287,6 +292,19 @@ enum Recommender {
         return routine
     }
 
+    /// The main treatment should carry a proven active for its area, not just a soothing extract.
+    private static func activeBonus(_ p: Product, _ group: ConcernGroup) -> Double {
+        func tagged(_ tags: [String]) -> Bool { !p.tags.isDisjoint(with: tags) }
+        switch group {
+        case .acne: return tagged(["azelaic", "bha"]) ? 2.5 : tagged(["aha", "retinoid"]) ? 1.5 : p.has("niacinamide") ? 0.8 : 0
+        case .pigment: return tagged(["arbutin", "tranexamic", "azelaic"]) ? 2 : tagged(["vitc", "niacinamide"]) ? 1.5 : 0
+        case .aging: return tagged(["retinoid", "peptide"]) ? 2.5 : p.has("vitc") ? 1 : 0
+        case .texture: return tagged(["aha", "bha", "retinoid"]) ? 2 : p.has("niacinamide") ? 1 : 0
+        case .redness: return p.has("azelaic") ? 1.5 : p.has("gentle") ? 1 : 0
+        case .hydration, .eyes: return 0
+        }
+    }
+
     // MARK: - Alternatives and reasons
 
     /// The next best product, plus a cheaper one with a similar fit when there is one.
@@ -320,8 +338,14 @@ enum Recommender {
 
     private static func reason(for p: Product, slot: String, q: QuizAnswers, pr: Profile) -> String {
         var parts: [String] = []
-        let treats = pr.goals.filter { p.concerns.contains($0) }.compactMap { Taxonomy.concern($0)?.title }
-        if !treats.isEmpty { parts.append("מטפל ב: " + treats.joined(separator: ", ") + ".") }
+        // Only what the person ranked counts as "treats"; the stage's preparatory focus is worded as such.
+        let ranked = q.effectiveGoals
+        let treats = ranked.filter { p.concerns.contains($0) }.compactMap { Taxonomy.concern($0)?.title }
+        if !treats.isEmpty {
+            parts.append("מטפל ב: " + treats.joined(separator: ", ") + ".")
+        } else if let focusGoal = pr.goals.first, !ranked.contains(focusGoal), p.concerns.contains(focusGoal) {
+            parts.append("מרגיע ומחזק את העור לפני הטיפול העיקרי.")
+        }
         parts.append(p.why)
         switch slot {
         case "ניקוי" where pr.polluted:

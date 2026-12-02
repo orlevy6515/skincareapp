@@ -26,7 +26,8 @@ struct HomeView: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
             }
-            .contentMargins(.bottom, 32, for: .scrollContent)
+            // Room for the tab bar, so the last button is never hidden behind it.
+            .safeAreaPadding(.bottom, 80)
             .background(Theme.porcelain)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Person.self) { person in

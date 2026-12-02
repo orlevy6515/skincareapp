@@ -92,6 +92,9 @@ final class CameraModel: NSObject {
 
     fileprivate func evaluate(_ pixel: CVPixelBuffer) -> Status {
         let request = VNDetectFaceRectanglesRequest()
+        #if targetEnvironment(simulator)
+        request.usesCPUOnly = true
+        #endif
         try? VNImageRequestHandler(cvPixelBuffer: pixel, orientation: .up).perform([request])
         let faces = (request.results ?? []).filter { $0.boundingBox.width > 0.1 }
         guard let face = faces.max(by: { $0.boundingBox.width < $1.boundingBox.width }) else {

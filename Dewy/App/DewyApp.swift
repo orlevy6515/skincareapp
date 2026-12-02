@@ -10,6 +10,16 @@ struct DewyApp: App {
         UINavigationBar.appearance().titleTextAttributes = [.font: title]
         UINavigationBar.appearance().largeTitleTextAttributes = [.font: DewyFonts.uiFont(32, .medium)]
         UITabBarItem.appearance().setTitleTextAttributes([.font: DewyFonts.uiFont(10, .medium)], for: .normal)
+        // The tab bar ignores UITabBarItem appearance on iOS 15+, so set its own appearance too.
+        let tabs = UITabBarAppearance()
+        tabs.configureWithDefaultBackground()
+        for layout in [tabs.stackedLayoutAppearance, tabs.inlineLayoutAppearance, tabs.compactInlineLayoutAppearance] {
+            layout.normal.titleTextAttributes = [.font: DewyFonts.uiFont(10, .medium)]
+            layout.selected.titleTextAttributes = [.font: DewyFonts.uiFont(10, .semibold), .foregroundColor: UIColor(Theme.iris)]
+            layout.selected.iconColor = UIColor(Theme.iris)
+        }
+        UITabBar.appearance().standardAppearance = tabs
+        UITabBar.appearance().scrollEdgeAppearance = tabs
         UISegmentedControl.appearance().setTitleTextAttributes([.font: DewyFonts.uiFont(14, .medium)], for: .normal)
         UIBarButtonItem.appearance().setTitleTextAttributes([.font: DewyFonts.uiFont(16)], for: .normal)
     }
@@ -80,16 +90,17 @@ struct MainTabView: View {
 
 struct SplashView: View {
     @State private var shown = false
+    @State private var written: CGFloat = 0
 
     var body: some View {
         ZStack {
             AuroraBackground().ignoresSafeArea()
             VStack(spacing: 22) {
                 GlassTile(corner: 44) {
-                    DewyWordmark(size: 46, color: .white)
+                    DewyWordmark(size: 50, color: .white, written: written)
                         .frame(width: 150, height: 150)
                 }
-                .scaleEffect(shown ? 1 : 0.86)
+                .scaleEffect(shown ? 1 : 0.92)
                 Text("טיפוח קוריאני\nשנבנה סביב העור שלך")
                     .font(.dewy(20, .regular))
                     .multilineTextAlignment(.center)
@@ -97,19 +108,32 @@ struct SplashView: View {
             }
             .opacity(shown ? 1 : 0)
         }
-        .onAppear { withAnimation(.spring(response: 0.7, dampingFraction: 0.8)) { shown = true } }
+        .onAppear {
+            withAnimation(.spring(response: 0.6, dampingFraction: 0.85)) { shown = true }
+            withAnimation(.easeInOut(duration: 1.1).delay(0.15)) { written = 1 }
+        }
     }
 }
 
-/// The "dewy" wordmark in a connected script.
+/// The "dewy" wordmark: one continuous monoline script stroke (Assets: Wordmark, drawn from the
+/// OFL font Sacramento with a thickened stroke). `written` animates it being written left to right.
 struct DewyWordmark: View {
     var size: CGFloat = 40
     var color: Color = Theme.ink
+    var written: CGFloat = 1
 
     var body: some View {
-        Text(verbatim: "dewy")
-            .font(.wordmark(size))
+        Image("Wordmark")
+            .renderingMode(.template)
+            .resizable()
+            .scaledToFit()
+            .frame(height: size * 1.4)
             .foregroundStyle(color)
+            .mask {
+                GeometryReader { g in
+                    Rectangle().frame(width: g.size.width * written)
+                }
+            }
             .environment(\.layoutDirection, .leftToRight)
             .accessibilityLabel("Dewy")
     }

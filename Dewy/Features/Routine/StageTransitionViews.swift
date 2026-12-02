@@ -7,12 +7,57 @@ struct ShippingView: View {
     @Environment(AppModel.self) private var model
     var onArrived: () -> Void
 
-    private let steps: [(String, String, Int)] = [
-        ("ההזמנה התקבלה", "היום, 10:12", 1),
-        ("נשלחה מהמחסן", "מחר", 1),
-        ("בדרך אלייך", "צפי: בעוד 2–3 ימי עסקים", 2),
-        ("הגיעה", "", 0),
-    ]
+    /// Steps follow the real order time: shipped the next business day, delivered 2–3 business days later.
+    private var steps: [(String, String, Int)] {
+        let ordered = model.purchasedAt ?? .now
+        let shipDate = Self.businessDays(1, after: ordered)
+        let shipped = Date.now >= shipDate
+        let arrivalFrom = Self.businessDays(3, after: ordered)
+        let arrivalTo = Self.businessDays(4, after: ordered)
+        return [
+            ("ההזמנה התקבלה", Self.when(ordered, withTime: true), 1),
+            ("נשלחה מהמחסן", Self.when(shipDate, withTime: false), shipped ? 1 : 2),
+            ("בדרך אלייך", "צפי: \(Self.dayFormatter.string(from: arrivalFrom))–\(Self.dayFormatter.string(from: arrivalTo))", shipped ? 2 : 0),
+            ("הגיעה", "", 0),
+        ]
+    }
+
+    private static let dayFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "he_IL")
+        f.dateFormat = "EEEE d.M"
+        return f
+    }()
+
+    private static let timeFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "he_IL")
+        f.dateFormat = "HH:mm"
+        return f
+    }()
+
+    private static func when(_ date: Date, withTime: Bool) -> String {
+        let calendar = Calendar.current
+        let day: String
+        if calendar.isDateInToday(date) { day = "היום" }
+        else if calendar.isDateInYesterday(date) { day = "אתמול" }
+        else if calendar.isDateInTomorrow(date) { day = "מחר" }
+        else { day = dayFormatter.string(from: date) }
+        return withTime ? "\(day), \(timeFormatter.string(from: date))" : day
+    }
+
+    /// Israeli business days: Sunday to Thursday.
+    private static func businessDays(_ count: Int, after date: Date) -> Date {
+        let calendar = Calendar.current
+        var day = calendar.startOfDay(for: date)
+        var added = 0
+        while added < count {
+            day = calendar.date(byAdding: .day, value: 1, to: day) ?? day
+            let weekday = calendar.component(.weekday, from: day)   // 1 = Sunday
+            if weekday <= 5 { added += 1 }
+        }
+        return calendar.date(byAdding: .hour, value: 9, to: day) ?? day
+    }
 
     var body: some View {
         ScrollView {

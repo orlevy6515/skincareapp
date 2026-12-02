@@ -10,7 +10,7 @@ struct Concern: Identifiable, Hashable {
     var referToDoctor = false
 }
 
-enum ConcernGroup: String, CaseIterable, Identifiable {
+enum ConcernGroup: String, CaseIterable, Identifiable, Codable {
     case acne = "אקנה ופצעונים"
     case pigment = "כתמים וגוון"
     case aging = "סימני גיל"
@@ -78,7 +78,7 @@ struct AIFinding: Identifiable, Hashable {
     var isQuestion: Bool { confidence >= 0.4 && confidence < 0.7 }
 }
 
-enum AIAnswer: String, CaseIterable {
+enum AIAnswer: String, CaseIterable, Codable {
     case yes = "כן, נכון"
     case no = "לא"
     case unsure = "לא בטוחה"
@@ -138,6 +138,8 @@ final class QuizAnswers {
 
     /// Results of the on-device photo analysis, when a real photo was taken.
     var photoAnalysis: FaceAnalysis?
+    /// Findings from an earlier photo, restored after relaunch (the photo itself is never stored).
+    var savedFindings: [AIFinding]?
 
     static let maxRanked = 4
 
@@ -156,7 +158,7 @@ final class QuizAnswers {
     }
 
     /// What the scan found: the real photo analysis when there is one, otherwise the demo findings.
-    var aiFindings: [AIFinding] { photoAnalysis?.findings ?? Mock.aiFindings }
+    var aiFindings: [AIFinding] { photoAnalysis?.findings ?? savedFindings ?? Mock.aiFindings }
 
     func toggleRank(_ group: ConcernGroup) {
         if let i = ranking.firstIndex(of: group) { ranking.remove(at: i) }
