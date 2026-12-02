@@ -108,8 +108,10 @@ struct Readiness {
 /// Points expire after a long break.
 enum Rewards {
     static let ladder: [RewardKind] = [.discount(5), .discount(10), .discountGift(15), .discount(20), .discountGift(25)]
-    static let pointsExpireAfterDays = 45
-    static let warnAfterDays = 35
+    static let pointsExpireAfterDays = 90
+    /// Warnings go out this many days before points expire.
+    static let warningsBefore = [14, 3]
+    static var warnAfterDays: Int { pointsExpireAfterDays - (warningsBefore.max() ?? 14) }
     static let pointsPerRoutine = 5
     static let pointsPerfectWeek = 50
 
@@ -157,17 +159,20 @@ enum ReminderScheduler {
 
     /// Re-armed on every activity, so it only fires after a real break.
     static func schedulePointsWarning(points: Int, lastActive: Date) {
-        center.removePendingNotificationRequests(withIdentifiers: ["dewy.points"])
+        let ids = Rewards.warningsBefore.map { "dewy.points.\($0)" }
+        center.removePendingNotificationRequests(withIdentifiers: ids + ["dewy.points"])
         guard points > 0 else { return }
-        let fireDate = Calendar.current.date(byAdding: .day, value: Rewards.warnAfterDays, to: lastActive) ?? lastActive
-        let interval = fireDate.timeIntervalSinceNow
-        guard interval > 60 else { return }
-        let content = UNMutableNotificationContent()
-        content.title = "הנקודות שלך יפוגו בקרוב"
-        content.body = "\(points.formatted()) נקודות יפוגו בעוד \(Rewards.pointsExpireAfterDays - Rewards.warnAfterDays) ימים. מספיק לסמן שגרה אחת כדי לשמור עליהן."
-        content.sound = .default
-        center.add(UNNotificationRequest(identifier: "dewy.points", content: content,
-                                         trigger: UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)))
+        for daysBefore in Rewards.warningsBefore {
+            let fireDate = Calendar.current.date(byAdding: .day, value: Rewards.pointsExpireAfterDays - daysBefore, to: lastActive) ?? lastActive
+            let interval = fireDate.timeIntervalSinceNow
+            guard interval > 60 else { continue }
+            let content = UNMutableNotificationContent()
+            content.title = "הנקודות שלך יפוגו בקרוב"
+            content.body = "\(points.formatted()) נקודות יפוגו בעוד \(daysBefore) ימים. מספיק לסמן שגרה אחת כדי לשמור עליהן."
+            content.sound = .default
+            center.add(UNNotificationRequest(identifier: "dewy.points.\(daysBefore)", content: content,
+                                             trigger: UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)))
+        }
     }
 
     /// One reminder, on the day the product that runs out first reaches the reorder window.
