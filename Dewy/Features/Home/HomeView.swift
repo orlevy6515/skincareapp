@@ -25,7 +25,6 @@ struct HomeView: View {
                         }
                     }
                     ReminderPromptCard()
-                    followingStrip
                     Button {
                         showIrritation = true
                     } label: {
@@ -117,33 +116,6 @@ struct HomeView: View {
             .dewyCard()
         }
         .buttonStyle(.plain)
-    }
-
-    private var followingStrip: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("במעקב").font(.dewy(15, .semibold))
-                Spacer()
-                Button("סימון הצלחה") { showSuccess = true }
-                    .font(.dewy(13))
-            }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 14) {
-                    ForEach(Mock.following) { person in
-                        NavigationLink(value: person) {
-                            VStack(spacing: 4) {
-                                FaceAvatar(index: person.face, size: 50, ring: person.streak > 30)
-                                Text(person.name.components(separatedBy: " ").first ?? person.name)
-                                    .font(.dewy(12))
-                                    .foregroundStyle(Theme.ink)
-                            }
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(4)
-            }
-        }
     }
 }
 
