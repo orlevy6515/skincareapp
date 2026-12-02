@@ -99,7 +99,9 @@ final class QuizAnswers {
 
     var aiAnswers: [String: AIAnswer] = [:]
 
-    var mainConcernGroup: ConcernGroup = .acne
+    /// Areas to work on, most urgent first (max 4). Each one becomes a stage of the program, in this order.
+    var ranking: [ConcernGroup] = []
+    var mainConcernGroup: ConcernGroup { ranking.first ?? .acne }
     /// concern id → severity 1...3 (0 or missing = none)
     var severity: [String: Int] = [:]
 
@@ -132,12 +134,69 @@ final class QuizAnswers {
     var budget = 300.0
     var fragranceFree = true
 
-    var goals: [String] = []   // ordered concern ids, max 3
+    /// Results of the on-device photo analysis, when a real photo was taken.
+    var photoAnalysis: FaceAnalysis?
+
+    static let maxRanked = 4
 
     init() {
         for f in Mock.aiFindings where f.isPrefilled {
             severity[f.concernID] = f.severity
         }
+    }
+
+    /// Replace the mock AI findings with what the photo analysis measured.
+    func apply(_ analysis: FaceAnalysis) {
+        photoAnalysis = analysis
+        aiAnswers = [:]
+        for f in Mock.aiFindings where f.isPrefilled { severity[f.concernID] = nil }
+        for f in analysis.findings where f.isPrefilled { severity[f.concernID] = f.severity }
+    }
+
+    /// What the scan found: the real photo analysis when there is one, otherwise the demo findings.
+    var aiFindings: [AIFinding] { photoAnalysis?.findings ?? Mock.aiFindings }
+
+    func toggleRank(_ group: ConcernGroup) {
+        if let i = ranking.firstIndex(of: group) { ranking.remove(at: i) }
+        else if ranking.count < Self.maxRanked { ranking.append(group) }
+    }
+
+    /// The concern that stands for a group: the most severe one the person marked, or the group's typical one.
+    func goal(for group: ConcernGroup) -> String {
+        let marked = Taxonomy.inGroup(group).filter { (severity[$0.id] ?? 0) > 0 && !$0.referToDoctor }
+        if let top = marked.max(by: { (severity[$0.id] ?? 0) < (severity[$1.id] ?? 0) }) { return top.id }
+        switch group {
+        case .acne: return "acne_inflammatory"
+        case .pigment: return "pih"
+        case .aging: return "fine_lines"
+        case .texture: return "enlarged_pores"
+        case .hydration: return skinType == "יבש" ? "dryness" : "dehydration"
+        case .redness: return "redness"
+        case .eyes: return "dark_circles"
+        }
+    }
+
+    /// Ranked concern ids: one per ranked area, in the person's order.
+    var effectiveGoals: [String] {
+        if ranking.isEmpty { return selectedConcerns.sorted { (severity[$0.id] ?? 0) > (severity[$1.id] ?? 0) }.prefix(3).map(\.id) }
+        return ranking.map { goal(for: $0) }
+    }
+
+    /// Skin type, worked out from the "how does it feel" answer when the person doesn't know.
+    var effectiveSkinType: String {
+        guard skinType == "לא יודעת" else { return skinType }
+        switch feelAfterCleansing {
+        case "מתוח ויבש": return "יבש"
+        case "שומני בכל הפנים": return "שמן"
+        case "שומני באזור T עד הצהריים": return "מעורב"
+        default: return "רגיל"
+        }
+    }
+
+    var sensitivityText: String? {
+        if reactionToActives.hasPrefix("רגישה מאוד") || skinType == "רגיש" { return "רגיש מאוד" }
+        if reactionToActives.hasPrefix("לפעמים") { return "רגיש במידה" }
+        return nil
     }
 
     // MARK: Derived
@@ -172,19 +231,15 @@ final class QuizAnswers {
         }
     }
 
-    /// One-line skin profile, e.g. "עור מעורב, רגיש. יעדים: ..."
+    /// One-line skin profile, e.g. "עור מעורב, רגיש במידה. לפי סדר: ..."
     var profileLine: String {
-        var parts = ["עור \(skinType)"]
-        if reactionToActives.hasPrefix("רגישה") || reactionToActives.hasPrefix("לפעמים") { parts.append("רגיש במידה") }
-        let goalText = (goals.isEmpty ? selectedConcerns.prefix(3).map(\.id) : goals).compactMap { id -> String? in
+        var parts = ["עור \(effectiveSkinType)"]
+        if let sensitivityText { parts.append(sensitivityText) }
+        let goalText = effectiveGoals.compactMap { id -> String? in
             guard let c = Taxonomy.concern(id) else { return nil }
-            return "\(c.title) (\(SeverityLevel.titles[severity[id] ?? 1]))"
+            let level = severity[id] ?? 0
+            return level > 0 ? "\(c.title) (\(SeverityLevel.titles[level]))" : c.title
         }
-        return parts.joined(separator: ", ") + (goalText.isEmpty ? "" : ". יעדים: " + goalText.joined(separator: ", "))
-    }
-
-    func toggleGoal(_ id: String) {
-        if let i = goals.firstIndex(of: id) { goals.remove(at: i) }
-        else if goals.count < 3 { goals.append(id) }
+        return parts.joined(separator: ", ") + (goalText.isEmpty ? "" : ". לפי סדר העדיפות: " + goalText.joined(separator: ", "))
     }
 }

@@ -1,7 +1,8 @@
 import SwiftUI
+import PhotosUI
 
 enum ScanStep: Hashable {
-    case consent, capture, analysis, quiz(Int), summary, offer
+    case consent, capture, analysis, quiz, summary, offer
 }
 
 /// Free AI scan: consent → selfie → annotated result → prefilled questionnaire → routine offer.
@@ -16,7 +17,7 @@ struct ScanFlowView: View {
                     case .consent: ConsentView(path: $path)
                     case .capture: CaptureView(path: $path)
                     case .analysis: AnalysisView(path: $path)
-                    case .quiz(let index): QuizStepView(index: index, path: $path)
+                    case .quiz: QuizStepView(path: $path)
                     case .summary: QuizSummaryView(path: $path)
                     case .offer: RoutineOfferView(onDone: { path = [] })
                     }
@@ -155,36 +156,54 @@ struct CheckRow: View {
     }
 }
 
-// MARK: - Capture (simulated for now)
+// MARK: - Capture
 
+/// Real front camera with live checks. Without a camera (the Simulator) a photo can come from the gallery.
 struct CaptureView: View {
     @Environment(AppModel.self) private var model
     @Binding var path: [ScanStep]
-    @State private var scanning = false
-    @State private var progress = 0.0
+    @State private var camera = CameraModel()
+    @State private var analyzing = false
+    @State private var errorText: String?
+    @State private var pickerItem: PhotosPickerItem?
+
+    private var ready: Bool { camera.status == .ready }
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 14) {
             ZStack {
                 RoundedRectangle(cornerRadius: 28).fill(Color(hex: 0x2A2624))
-                FacePhoto(index: 1, photoName: "face_scan")
-                    .clipShape(RoundedRectangle(cornerRadius: 28))
-                    .opacity(0.9)
-                Ellipse()
-                    .stroke(.white.opacity(0.9), style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
-                    .padding(.horizontal, 60)
-                    .padding(.vertical, 50)
-                if scanning {
-                    GeometryReader { geo in
-                        Rectangle()
-                            .fill(LinearGradient(colors: [.clear, Theme.sage.opacity(0.8), .clear], startPoint: .top, endPoint: .bottom))
-                            .frame(height: 60)
-                            .offset(y: geo.size.height * progress - 30)
+                switch camera.status {
+                case .noCamera, .denied:
+                    noCameraPanel
+                default:
+                    CameraPreview(session: camera.session)
+                        .clipShape(RoundedRectangle(cornerRadius: 28))
+                        .environment(\.layoutDirection, .leftToRight)
+                    Ellipse()
+                        .stroke(ready ? Color(hex: 0x9CC3A8) : .white.opacity(0.9),
+                                style: StrokeStyle(lineWidth: ready ? 3 : 2, dash: ready ? [] : [6, 5]))
+                        .padding(.horizontal, 56)
+                        .padding(.vertical, 48)
+                        .animation(.easeOut(duration: 0.2), value: ready)
+                    VStack {
+                        Label(camera.status.message, systemImage: ready ? "checkmark.circle.fill" : "viewfinder")
+                            .font(.system(size: 13, weight: .semibold))
+                            .padding(.horizontal, 12).padding(.vertical, 7)
+                            .background(Capsule().fill(.ultraThinMaterial))
+                            .padding(.top, 14)
+                        Spacer()
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: 28))
+                }
+                if analyzing {
+                    RoundedRectangle(cornerRadius: 28).fill(.black.opacity(0.45))
+                    VStack(spacing: 10) {
+                        ProgressView().tint(.white)
+                        Text("מנתחים את העור...").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                    }
                 }
             }
-            .frame(maxHeight: 420)
+            .frame(maxHeight: 430)
 
             HStack(spacing: 0) {
                 tip("eyeglasses", "בלי משקפיים")
@@ -193,19 +212,69 @@ struct CaptureView: View {
                 tip("face.smiling", "בלי איפור")
             }
 
-            Text("בגרסה הזו הצילום מדומה. המצלמה האמיתית עם בדיקת איכות תתווסף בשלב הבא.")
-                .captionStyle()
-                .multilineTextAlignment(.center)
+            if let errorText {
+                Text(errorText)
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.rose)
+                    .multilineTextAlignment(.center)
+            } else {
+                Label("התמונה מנותחת בטלפון ולא נשלחת לשום מקום", systemImage: "lock")
+                    .captionStyle()
+            }
 
-            Spacer()
-            Button(scanning ? "מנתחים..." : "צילום") { startScan() }
-                .buttonStyle(.dewyPrimary)
-                .disabled(scanning)
+            Spacer(minLength: 0)
+            if camera.status != .noCamera && camera.status != .denied {
+                Button(ready ? "צילום" : "ממתינים לתנאים טובים...") { shoot() }
+                    .buttonStyle(.dewyPrimary)
+                    .disabled(!ready || analyzing)
+            }
+            PhotosPicker(selection: $pickerItem, matching: .images) {
+                Label("בחירת תמונה מהגלריה", systemImage: "photo")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.dewySecondary)
+            .disabled(analyzing)
         }
         .padding(16)
         .background(Theme.porcelain)
         .navigationTitle("צילום סלפי")
         .navigationBarTitleDisplayMode(.inline)
+        .task { await camera.start() }
+        .onDisappear { camera.stop() }
+        .onChange(of: pickerItem) { _, item in
+            guard let item else { return }
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
+                    await analyze(image)
+                } else {
+                    errorText = "לא הצלחנו לפתוח את התמונה."
+                }
+                pickerItem = nil
+            }
+        }
+    }
+
+    private var noCameraPanel: some View {
+        VStack(spacing: 12) {
+            Image(systemName: camera.status == .denied ? "video.slash" : "camera")
+                .font(.system(size: 40, weight: .ultraLight))
+            Text(camera.status == .denied
+                 ? "כדי לצלם צריך לאשר גישה למצלמה בהגדרות."
+                 : "אין כאן מצלמה (למשל בסימולטור). אפשר לבחור תמונת פנים מהגלריה, או להמשיך עם תוצאת הדגמה.")
+                .font(.system(size: 14))
+                .multilineTextAlignment(.center)
+            if camera.status == .denied {
+                Button("לפתיחת ההגדרות") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                }
+                .buttonStyle(.dewySecondary)
+            } else {
+                Button("להמשיך עם תוצאת הדגמה") { useDemo() }
+                    .buttonStyle(.dewySecondary)
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(24)
     }
 
     private func tip(_ icon: String, _ text: String) -> some View {
@@ -218,32 +287,60 @@ struct CaptureView: View {
         .frame(maxWidth: .infinity)
     }
 
-    private func startScan() {
-        scanning = true
-        withAnimation(.easeInOut(duration: 1.0).repeatCount(2, autoreverses: true)) { progress = 1 }
+    private func shoot() {
         Task {
-            try? await Task.sleep(for: .seconds(2.2))
-            model.hasScanned = true
-            scanning = false
-            progress = 0
-            path.append(.analysis)
+            analyzing = true
+            guard let image = await camera.capture() else {
+                analyzing = false
+                errorText = "הצילום נכשל. נסי שוב."
+                return
+            }
+            await analyze(image)
         }
+    }
+
+    private func analyze(_ image: UIImage) async {
+        analyzing = true
+        errorText = nil
+        do {
+            let analysis = try await FaceAnalyzer.analyze(image)
+            model.quiz.apply(analysis)
+            if analysis.suggestedSkinType != "רגיל" { model.quiz.skinType = analysis.suggestedSkinType }
+            model.hasScanned = true
+            analyzing = false
+            path.append(.analysis)
+        } catch {
+            analyzing = false
+            errorText = error.localizedDescription
+        }
+    }
+
+    private func useDemo() {
+        model.quiz.photoAnalysis = nil
+        model.hasScanned = true
+        path.append(.analysis)
     }
 }
 
 // MARK: - Annotated analysis result
 
 struct AnalysisView: View {
+    @Environment(AppModel.self) private var model
     @Binding var path: [ScanStep]
     @State private var selected: Finding?
 
     var body: some View {
+        let analysis = model.quiz.photoAnalysis
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 GeometryReader { geo in
                     ZStack {
-                        FacePhoto(index: 0, photoName: "face_scan")
-                        ForEach(Mock.findings) { f in
+                        if let analysis {
+                            Image(uiImage: analysis.image).resizable().scaledToFill()
+                        } else {
+                            FacePhoto(index: 0, photoName: "face_scan")
+                        }
+                        ForEach(analysis?.markers ?? Mock.findings) { f in
                             let x = geo.size.width * f.x
                             let y = geo.size.height * f.y
                             Circle()
@@ -276,22 +373,36 @@ struct AnalysisView: View {
                 }
 
                 HStack(spacing: 12) {
-                    Text("78").font(.system(size: 44, weight: .ultraLight))
+                    Text("\(analysis?.skinScore ?? 78)").font(.system(size: 44, weight: .ultraLight))
                     VStack(alignment: .leading) {
                         Text("ציון עור").font(.system(size: 15, weight: .semibold))
-                        Text("עור מעורב, רגישות קלה").captionStyle()
+                        Text(analysis.map { "נראה כמו עור \($0.suggestedSkinType)" } ?? "תוצאת הדגמה: עור מעורב, רגישות קלה").captionStyle()
                     }
                 }
 
-                meter("לחות", 62, Color(hex: 0x8EA596))
-                meter("שומניות", 71, Theme.ink)
-                meter("אדמומיות", 38, Theme.rose)
+                if let analysis {
+                    PhotoFindingsSummary(analysis: analysis)
+                    if analysis.markers.isEmpty {
+                        InfoNote(title: "לא ראינו משהו בולט", text: "זה סימן טוב. בשאלון נשאל על מה שמצלמה לא רואה.")
+                    }
+                } else {
+                    meter("לחות", 62, Color(hex: 0x8EA596))
+                    meter("שומניות", 71, Theme.ink)
+                    meter("אדמומיות", 38, Theme.rose)
+                }
 
                 Text("הניתוח נועד להכוונה קוסמטית בלבד ואינו אבחנה רפואית.")
                     .font(.system(size: 11)).foregroundStyle(Theme.muted)
 
-                Button("המשך לשאלון") { path.append(.quiz(0)) }
-                    .buttonStyle(.dewyPrimary)
+                Button("המשך לשאלון") {
+                    model.quizIndex = 0
+                    path.append(.quiz)
+                }
+                .buttonStyle(.dewyPrimary)
+                if analysis != nil {
+                    Button("צילום חוזר") { path.removeLast() }
+                        .buttonStyle(.dewySecondary)
+                }
             }
             .padding(16)
         }
@@ -315,3 +426,39 @@ struct AnalysisView: View {
     }
 }
 
+/// "What we saw in the photo": one bar per indicator, plus photo-quality notes.
+struct PhotoFindingsSummary: View {
+    let analysis: FaceAnalysis
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(analysis.metrics) { m in
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(m.title).font(.system(size: 12, weight: .semibold))
+                        Text(m.region).font(.system(size: 10.5)).foregroundStyle(Theme.muted)
+                    }
+                    .frame(width: 96, alignment: .leading)
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Theme.track)
+                            Capsule().fill(m.value >= 0.55 ? Theme.rose : m.value >= 0.35 ? Theme.ink : Color(hex: 0x8EA596))
+                                .frame(width: max(6, geo.size.width * CGFloat(m.value)))
+                        }
+                    }
+                    .frame(height: 8)
+                    Text(label(m.value)).font(.system(size: 11)).foregroundStyle(Theme.muted).frame(width: 44, alignment: .trailing)
+                }
+            }
+            Text("איכות התמונה: \(Int(analysis.quality * 100))%").captionStyle()
+            ForEach(analysis.qualityNotes, id: \.self) { note in
+                Label(note, systemImage: "exclamationmark.circle").font(.system(size: 11.5)).foregroundStyle(Theme.muted)
+            }
+        }
+        .dewyCard(padding: 12)
+    }
+
+    private func label(_ v: Double) -> String {
+        v >= 0.75 ? "חזק" : v >= 0.55 ? "בינוני" : v >= 0.35 ? "קל" : "תקין"
+    }
+}

@@ -4,24 +4,26 @@ import SwiftUI
 enum Mock {
     // MARK: Products
 
-    static let riceCleanser = Product(id: "p1", name: "ג׳ל ניקוי אורז", brand: "Haneul Lab", price: 59, category: "ניקוי", shape: .tube, tintHex: 0xECE6DA, keyActive: "תמצית אורז", size: "150 מ״ל", rating: 4, reviews: 212, match: 92, why: "ניקוי עדין שלא מייבש, מתאים לעור מעורב ורגיש.", howTo: "כמות של אפונה, לעסות דקה ולשטוף.")
-    static let plumToner = Product(id: "p2", name: "טונר פריחת שזיף", brand: "Mori Skin", price: 72, category: "טונר", shape: .pump, tintHex: 0xE8DCD8, keyActive: "פנתנול 2%", size: "200 מ״ל", rating: 4, reviews: 148, match: 88, why: "מרגיע אדמומיות ומכין את העור לסרום.", howTo: "לטפוח בכפות הידיים עד ספיגה.")
-    static let vitaminC = Product(id: "p3", name: "סרום ויטמין C 15%", brand: "Byeol", price: 98, category: "סרום", shape: .dropper, tintHex: 0xE3D4C2, keyActive: "ויטמין C 15%", size: "30 מ״ל", rating: 5, reviews: 391, match: 94, why: "מבהיר ומאחיד את גוון העור. נבחר בגלל כתמים כהים קלים שזוהו בלחיים.", howTo: "2–3 טיפות, לחכות דקה לפני הקרם.")
-    static let centellaCream = Product(id: "p4", name: "קרם לחות סנטלה", brand: "Soonsu", price: 85, category: "קרם", shape: .jar, tintHex: 0xE3E8E1, keyActive: "סנטלה וסרמידים", size: "50 מ״ל", rating: 5, reviews: 276, match: 91, why: "מחזק את מחסום העור ומרגיע אדמומיות.", howTo: "שכבה דקה, כולל צוואר.")
-    static let spf = Product(id: "p5", name: "קרם הגנה SPF50", brand: "Haneul Lab", price: 64, category: "הגנה", shape: .tube, tintHex: 0xD9DFE2, keyActive: "SPF50 PA++++", size: "50 מ״ל", rating: 4, reviews: 505, match: 96, why: "הגנה יומית היא הבסיס לכל שגרה, במיוחד עם ויטמין C.", howTo: "2 אצבעות, תמיד אחרון. לחדש כל שעתיים בשמש.")
-    static let niacinamide = Product(id: "p6", name: "סרום ניאצינאמיד 5%", brand: "Byeol", price: 89, category: "סרום", shape: .dropper, tintHex: 0xDDDBE2, keyActive: "ניאצינאמיד 5%", size: "30 מ״ל", rating: 4, reviews: 188, match: 96, why: "מאזן שומניות ומקטין את מראה הנקבוביות.", howTo: "2–3 טיפות בוקר וערב.")
-    static let seaweedMask = Product(id: "p7", name: "מסכת בד אצות", brand: "Mori Skin", price: 12, category: "מסכות", shape: .mask, tintHex: 0xE3E8E1, keyActive: "אצות וחומצה היאלורונית", size: "יחידה", rating: 5, reviews: 97, match: 91, why: "תוספת לחות פעמיים בשבוע.", howTo: "15 דקות, לא לשטוף.")
-    static let riceToner = Product(id: "p8", name: "טונר אורז קליל", brand: "Haneul Lab", price: 69, category: "טונר", shape: .pump, tintHex: 0xECE6DA, keyActive: "תמצית אורז", size: "150 מ״ל", rating: 4, reviews: 133, match: 88, why: "מרקם קליל במיוחד, לא דביק.", howTo: "לטפוח עד ספיגה.")
-    static let eyeCream = Product(id: "p9", name: "קרם עיניים", brand: "Soonsu", price: 110, category: "קרמים", shape: .jar, tintHex: 0xE8DCD8, keyActive: "אדנוזין 0.04%", size: "20 מ״ל", rating: 4, reviews: 64, match: 74, why: "מרכך את מראה הקמטוטים סביב העיניים.", howTo: "נקודה קטנה, לטפוח בקמיצה.")
-    static let pureC = Product(id: "p10", name: "סרום C טהור", brand: "Mori Skin", price: 76, category: "סרום", shape: .dropper, tintHex: 0xE6D8C6, keyActive: "ויטמין C 10%", size: "30 מ״ל", rating: 4, reviews: 120, match: 89, why: "", howTo: "")
-    static let brightAmpoule = Product(id: "p11", name: "אמפולה הבהרה", brand: "Soonsu", price: 119, category: "סרום", shape: .dropper, tintHex: 0xE0D7CC, keyActive: "ויטמין C 20%", size: "30 מ״ל", rating: 5, reviews: 84, match: 86, why: "", howTo: "")
-    static let bhaToner = Product(id: "p12", name: "טונר BHA עדין", brand: "Byeol", price: 79, category: "טונר", shape: .pump, tintHex: 0xDCE3E6, keyActive: "סליצילית 0.5%", size: "150 מ״ל", rating: 4, reviews: 156, match: 83, why: "", howTo: "")
-    static let gelCream = Product(id: "p13", name: "ג׳ל־קרם מים", brand: "Haneul Lab", price: 78, category: "קרמים", shape: .jar, tintHex: 0xDDE6EA, keyActive: "חומצה היאלורונית", size: "50 מ״ל", rating: 4, reviews: 201, match: 87, why: "", howTo: "")
-    static let mugwort = Product(id: "p14", name: "מסכת לענה מרגיעה", brand: "Mori Skin", price: 89, category: "מסכות", shape: .jar, tintHex: 0xD9E1D3, keyActive: "לענה", size: "100 מ״ל", rating: 5, reviews: 77, match: 90, why: "", howTo: "")
+    // Products used by the demo screens (the current stage routine, cart, creator picks).
+    // All of them come from the real catalog in Catalog.swift.
+    static let riceCleanser = Catalog.product("roundlab-dokdo-cleanser")
+    static let plumToner = Catalog.product("anua-heartleaf-77-toner")
+    static let vitaminC = Catalog.product("klairs-vitamin-drop")
+    static let centellaCream = Catalog.product("skin1004-centella-cream")
+    static let spf = Catalog.product("boj-relief-sun")
+    static let niacinamide = Catalog.product("boj-glow-serum")
+    static let seaweedMask = Catalog.product("torriden-divein-mask")
+    static let riceToner = Catalog.product("imfrom-rice-toner")
+    static let eyeCream = Catalog.product("isntree-tw-real-eye")
+    static let pureC = Catalog.product("goodal-tangerine-vitac")
+    static let brightAmpoule = Catalog.product("bywishtrend-vitc-215")
+    static let bhaToner = Catalog.product("cosrx-aha-bha-toner")
+    static let gelCream = Catalog.product("isntree-aqua-gel")
+    static let mugwort = Catalog.product("imfrom-mugwort-mask")
 
-    static let catalog: [Product] = [niacinamide, seaweedMask, riceToner, eyeCream, vitaminC, centellaCream, spf, riceCleanser, plumToner, pureC, brightAmpoule, bhaToner, gelCream, mugwort]
+    static var catalog: [Product] { Catalog.all }
 
-    static let shopCategories = ["מתאים לי", "סרומים", "טונרים", "הגנה", "מסכות", "קרמים"]
+    static let shopCategories = ["מתאים לי", "ניקוי", "טונרים", "אסנסים", "סרומים", "טיפול ממוקד", "קרמים", "עיניים", "הגנה", "מסכות"]
 
     // MARK: Routine (stage 3, brightening)
 

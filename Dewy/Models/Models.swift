@@ -15,8 +15,43 @@ struct Product: Identifiable, Hashable {
     var match: Int = 80       // "fits you" percentage
     var why: String = ""
     var howTo: String = ""
+    /// Concern codes (Taxonomy ids) this product targets.
+    var concerns: [String] = []
+    /// Skin types it suits, in the questionnaire's words. Empty means every skin type.
+    var skinTypes: [String] = []
+    /// Ingredient and texture tags used by the recommender, e.g. "retinoid", "bha", "light", "fragrance".
+    var tags: Set<String> = []
+    var time: UseTime = .both
 
     var tint: Color { Color(hex: tintHex) }
+
+    func has(_ tag: String) -> Bool { tags.contains(tag) }
+    var isExfoliant: Bool { has("aha") || has("bha") || has("pha") }
+    var isRetinoid: Bool { has("retinoid") }
+    var isStrong: Bool { has("strong") }
+}
+
+/// When a product may be used.
+enum UseTime: String, Hashable {
+    case am, pm, both
+
+    func fits(_ part: Daypart) -> Bool {
+        switch self {
+        case .both: true
+        case .am: part == .morning
+        case .pm: part == .evening
+        }
+    }
+}
+
+/// The product catalog. The data itself is generated into Catalog.swift.
+enum Catalog {
+    static func product(_ id: String) -> Product {
+        guard let p = all.first(where: { $0.id == id }) else { fatalError("Missing catalog product \(id)") }
+        return p
+    }
+
+    static let categories = ["ניקוי", "טונר", "אסנס", "סרום", "טיפול ממוקד", "קרם", "עיניים", "הגנה", "מסכות"]
 }
 
 enum Daypart: String, CaseIterable, Identifiable {
@@ -29,7 +64,7 @@ struct RoutineStep: Identifiable, Hashable {
     var id: String
     let slot: String          // ניקוי, טונר, סרום...
     var product: Product
-    let amount: String        // how much / how to apply
+    var amount: String        // how much / how to apply
     var daysLeftNote: String? = nil
     var needsReorder = false
     var alternatives: [Alternative] = []
@@ -75,6 +110,8 @@ struct Stage: Identifiable, Equatable {
     var status: StageStatus
     let reward: RewardKind
     var price: Int
+    /// The area this stage treats, for stages built from the questionnaire.
+    var focus: ConcernGroup? = nil
 
     var plannedDays: Int { weeks * 7 }
 }

@@ -6,19 +6,24 @@ struct ShopView: View {
     @State private var category = "מתאים לי"
     @State private var showCart = false
 
-    private var products: [Product] {
-        var list = Mock.catalog
+    /// Personal fit for every product; a missing entry means "not recommended for you" (safety rules).
+    private var fits: [String: Int] { Recommender.fits(model.quiz) }
+
+    private func products(_ fits: [String: Int]) -> [Product] {
+        let map: [String: String] = ["טונרים": "טונר", "אסנסים": "אסנס", "סרומים": "סרום", "קרמים": "קרם"]
+        var list = Catalog.all
         switch category {
-        case "מתאים לי": list = list.filter { $0.match >= 85 }.sorted { $0.match > $1.match }
-        case "סרומים": list = list.filter { $0.category == "סרום" }
-        case "טונרים": list = list.filter { $0.category == "טונר" }
-        case "הגנה": list = list.filter { $0.category == "הגנה" }
-        case "מסכות": list = list.filter { $0.category == "מסכות" }
-        case "קרמים": list = list.filter { $0.category == "קרם" || $0.category == "קרמים" }
-        default: break
+        case "מתאים לי":
+            list = list.filter { (fits[$0.id] ?? 0) >= 80 }.sorted { (fits[$0.id] ?? 0) > (fits[$1.id] ?? 0) }
+        default:
+            let cat = map[category] ?? category
+            list = list.filter { $0.category == cat }.sorted { (fits[$0.id] ?? 0) > (fits[$1.id] ?? 0) }
         }
         if !search.isEmpty {
-            list = list.filter { $0.name.contains(search) || $0.brand.localizedCaseInsensitiveContains(search) || $0.keyActive.contains(search) }
+            list = list.filter {
+                $0.name.localizedCaseInsensitiveContains(search) || $0.brand.localizedCaseInsensitiveContains(search)
+                    || $0.keyActive.localizedCaseInsensitiveContains(search) || $0.category.contains(search)
+            }
         }
         return list
     }
@@ -83,15 +88,20 @@ struct ShopView: View {
                     }
                     .buttonStyle(.plain)
 
+                    let fits = self.fits
+                    let shown = products(fits)
+                    Text(category == "מתאים לי"
+                         ? "\(shown.count) מוצרים שמתאימים לך לפי הסריקה והשאלון"
+                         : "\(shown.count) מוצרים · ממוינים לפי ההתאמה אלייך").captionStyle()
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-                        ForEach(products) { product in
+                        ForEach(shown) { product in
                             NavigationLink(value: product) {
-                                ProductCard(product: product)
+                                ProductCard(product: product, fit: fits[product.id])
                             }
                             .buttonStyle(.plain)
                         }
                     }
-                    if products.isEmpty {
+                    if shown.isEmpty {
                         Text("לא נמצאו מוצרים").captionStyle().frame(maxWidth: .infinity).padding(.top, 30)
                     }
                 }
@@ -109,6 +119,7 @@ struct ShopView: View {
 struct ProductCard: View {
     @Environment(AppModel.self) private var model
     let product: Product
+    var fit: Int? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -117,11 +128,11 @@ struct ProductCard: View {
                 .frame(height: 96)
                 .overlay(BottleView(shape: product.shape, color: product.tint, height: 52))
                 .overlay(alignment: .topLeading) {
-                    Text("\(product.match)%")
+                    Text(fit.map { "\($0)%" } ?? "לא מומלץ לך")
                         .font(.system(size: 10, weight: .semibold))
                         .padding(.horizontal, 6).padding(.vertical, 2)
-                        .foregroundStyle(Theme.sageText)
-                        .background(Capsule().fill(Theme.sage))
+                        .foregroundStyle(fit == nil ? Theme.muted : Theme.sageText)
+                        .background(Capsule().fill(fit == nil ? Theme.warm : Theme.sage))
                         .padding(6)
                 }
                 .overlay(alignment: .bottomTrailing) {
@@ -137,7 +148,7 @@ struct ProductCard: View {
                     .accessibilityLabel("הוספה לסל")
                 }
             Text(product.brand).captionStyle().padding(.top, 4)
-            Text(product.name).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+            Text(product.name).font(.system(size: 13, weight: .semibold)).lineLimit(2, reservesSpace: true)
             HStack {
                 StarsView(rating: product.rating, size: 9)
                 Spacer()
@@ -173,16 +184,24 @@ struct ProductDetailView: View {
                     Text(shekels(product.price)).font(.system(size: 22, weight: .light)).monospacedDigit()
                 }
 
-                HStack(spacing: 6) {
-                    Chip(title: "מתאים לך \(product.match)%", kind: .ai)
+                FlowLayout(spacing: 6) {
+                    if let fit = Recommender.fit(product, model.quiz) { Chip(title: "מתאים לך \(fit)%", kind: .ai) }
+                    Chip(title: product.category)
                     Chip(title: product.keyActive)
                     Chip(title: product.size)
+                    if !product.has("fragrance") && !product.has("eo") { Chip(title: "בלי בישום") }
                 }
 
-                if !product.why.isEmpty {
+                if let excluded = Recommender.exclusion(product, model.quiz) {
+                    Label("לא מומלץ לך כרגע: \(excluded)", systemImage: "exclamationmark.shield")
+                        .font(.system(size: 13))
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: 12).fill(Theme.warm))
+                } else if !product.why.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
                         Label("למה זה מתאים לך", systemImage: "sparkles").font(.system(size: 14, weight: .semibold))
-                        Text(product.why).font(.subheadline)
+                        Text(Recommender.reason(for: product, slot: product.category, q: model.quiz)).font(.subheadline)
                     }
                     .foregroundStyle(Theme.sageText)
                     .padding(12)

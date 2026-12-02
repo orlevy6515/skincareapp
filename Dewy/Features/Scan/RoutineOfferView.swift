@@ -1,37 +1,54 @@
 import SwiftUI
 
-/// Sales and decision screen shown after the scan: the stages, this stage's routine, alternatives and price.
+/// Sales and decision screen shown after the scan: the person's own stage plan (from their ranking),
+/// each stage's routine, alternatives and price.
 struct RoutineOfferView: View {
     @Environment(AppModel.self) private var model
     var onDone: () -> Void
 
     @State private var part: Daypart = .morning
+    @State private var stageIndex = 0
     @State private var chosen: [String: Product] = [:]   // step id → swapped product
     @State private var showCheckout = false
     @State private var addMasks = false
+    @State private var program: [Stage] = []
 
-    private var routine: Recommender.Routine { Recommender.routine(for: model.quiz) }
-
+    private var stage: Stage? { program.indices.contains(stageIndex) ? program[stageIndex] : nil }
+    private var routine: Recommender.Routine { Recommender.routine(for: model.quiz, focus: stage?.focus) }
     private var steps: [RoutineStep] { part == .morning ? routine.morning : routine.evening }
+
+    /// Swaps are kept per product slot (morning and evening share a product).
+    private func key(_ step: RoutineStep) -> String { String(step.id.split(separator: "-").dropLast().joined(separator: "-")) }
+
+    private func applied(_ list: [RoutineStep]) -> [RoutineStep] {
+        list.map { step in
+            guard let p = chosen[key(step)] else { return step }
+            var s = step
+            s.product = p
+            s.amount = p.howTo
+            s.reason = Recommender.reason(for: p, slot: step.slot, q: model.quiz, focus: stage?.focus)
+            return s
+        }
+    }
 
     private var total: Int {
         var seen = Set<String>()
-        let products = (routine.morning + routine.evening)
-            .map { chosen[$0.id] ?? $0.product }
-            .filter { seen.insert($0.id).inserted }
+        let products = applied(routine.morning + routine.evening).map(\.product).filter { seen.insert($0.id).inserted }
         return products.reduce(0) { $0 + $1.price } + (addMasks ? 24 : 0)
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                Text("שלב \(model.currentStage.id) · \(model.currentStage.name) · מספיק ל־\(model.currentStage.weeks) שבועות").captionStyle()
-                Text("השגרה המומלצת לך").font(.system(size: 26, weight: .semibold))
+                if let stage {
+                    Text("שלב \(stage.id) מתוך \(program.count) · \(stage.name) · \(stage.weeks) שבועות").captionStyle()
+                }
+                Text(stageIndex == 0 ? "השגרה המומלצת לך" : "תצוגה מקדימה: שלב \(stageIndex + 1)").font(.system(size: 26, weight: .semibold))
 
                 timeline
 
-                if !model.quiz.goals.isEmpty {
-                    Label("נבנתה לפי: " + model.quiz.goals.compactMap { Taxonomy.concern($0)?.title }.joined(separator: " · "), systemImage: "sparkles")
+                if let stage {
+                    Label(stage.goal + " " + basis, systemImage: "sparkles")
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.sageText)
                         .padding(10)
@@ -51,8 +68,13 @@ struct RoutineOfferView: View {
                     Text(shekels(total)).font(.system(size: 18, weight: .medium)).monospacedDigit()
                 }
 
-                ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
-                    stepCard(step, number: index + 1)
+                if let over = routine.minimumOverBudget {
+                    InfoNote(title: "השגרה הבטוחה הכי זולה עוברת את התקציב ב־\(shekels(over))",
+                             text: "לא ויתרנו על ניקוי, טיפול, קרם והגנה. אפשר להגדיל את התקציב או לבחור חלופות זולות יותר למטה.")
+                }
+
+                ForEach(Array(applied(steps).enumerated()), id: \.element.id) { index, step in
+                    stepCard(step, original: steps[index], number: index + 1)
                 }
 
                 Toggle(isOn: $addMasks) {
@@ -64,19 +86,29 @@ struct RoutineOfferView: View {
                 .tint(Theme.sageDeep)
                 .dewyCard(padding: 10)
 
-                Text("ההמלצות הן הכוונה קוסמטית בלבד ואינן ייעוץ רפואי. מומלץ לבצע בדיקת רגישות לפני שימוש במוצר חדש.")
+                Text("ההמלצות הן הכוונה קוסמטית בלבד ואינן ייעוץ רפואי. מומלץ לבצע בדיקת רגישות לפני שימוש במוצר חדש. המחירים משוערים.")
                     .font(.system(size: 11)).foregroundStyle(Theme.muted)
 
-                Button("רכישת השגרה · \(shekels(total))") { showCheckout = true }
-                    .buttonStyle(.dewyPrimary)
+                if stageIndex == 0 {
+                    Button("רכישת שלב 1 · \(shekels(total))") { showCheckout = true }
+                        .buttonStyle(.dewyPrimary)
+                } else {
+                    Text("השלב הזה ייפתח אחרי שתסיימי את השלב הקודם. המוצרים יכולים להשתנות לפי ההתקדמות שלך.").captionStyle()
+                    Button("חזרה לשלב 1") { withAnimation { stageIndex = 0; chosen = [:] } }
+                        .buttonStyle(.dewySecondary)
+                }
             }
             .padding(16)
         }
         .background(Theme.porcelain)
-        .navigationTitle("השגרה שלך")
+        .navigationTitle("התוכנית שלך")
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { if program.isEmpty { program = Program.stages(for: model.quiz) } }
         .sheet(isPresented: $showCheckout) {
-            CheckoutSheet(title: "חבילת שלב \(model.currentStage.name)", total: total) {
+            CheckoutSheet(title: "חבילת שלב \(stage?.name ?? "")", total: total) {
+                var stages = program
+                if !stages.isEmpty { stages[0].price = total }
+                model.startProgram(stages, morning: applied(routine.morning), evening: applied(routine.evening), paid: total)
                 onDone()
                 model.selectedTab = .routine
             }
@@ -84,66 +116,82 @@ struct RoutineOfferView: View {
         }
     }
 
+    private var basis: String {
+        let ranked = model.quiz.ranking.map(\.rawValue)
+        return ranked.isEmpty ? "" : "לפי סדר העדיפות שלך: " + ranked.joined(separator: " ← ")
+    }
+
     private var timeline: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                ForEach(model.stages) { stage in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("\(stage.id). \(stage.name)").font(.system(size: 12, weight: .semibold))
-                        Text("\(stage.weeks) שב׳ · \(shekels(stage.price))").font(.system(size: 10.5)).foregroundStyle(Theme.muted)
+                ForEach(Array(program.enumerated()), id: \.element.id) { i, stage in
+                    Button {
+                        withAnimation { stageIndex = i; chosen = [:] }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(stage.id). \(stage.name)").font(.system(size: 12, weight: .semibold))
+                            Text("\(stage.weeks) שב׳ · \(shekels(i == stageIndex ? total : stage.price))").font(.system(size: 10.5)).foregroundStyle(Theme.muted)
+                        }
+                        .padding(.horizontal, 10).padding(.vertical, 7)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(i == stageIndex ? Theme.stone : .white))
+                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(i == stageIndex ? Theme.ink : Theme.line, lineWidth: i == stageIndex ? 1 : Theme.hairline))
+                        .foregroundStyle(Theme.ink)
                     }
-                    .padding(.horizontal, 10).padding(.vertical, 7)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(stage.status == .current ? Theme.stone : .white))
-                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(stage.status == .current ? Theme.ink : Theme.line, lineWidth: stage.status == .current ? 1 : Theme.hairline))
-                    .opacity(stage.status == .locked ? 0.6 : 1)
+                    .buttonStyle(.plain)
                 }
             }
             .padding(1)
         }
     }
 
-    private func stepCard(_ step: RoutineStep, number: Int) -> some View {
-        let product = chosen[step.id] ?? step.product
-        let reason = chosen[step.id] == nil ? (step.reason ?? product.why) : product.why
+    private func stepCard(_ step: RoutineStep, original: RoutineStep, number: Int) -> some View {
+        let product = step.product
+        let swapped = chosen[key(step)] != nil
+        let fit = Recommender.fit(product, model.quiz)
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 ProductTile(product: product, size: 52, corner: 12)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("\(number). \(step.slot) · \(product.brand)").captionStyle()
-                    Text(product.name).font(.system(size: 15, weight: .bold))
-                    Text("\(product.keyActive) · \(step.amount)").font(.system(size: 11)).foregroundStyle(Theme.muted).lineLimit(2)
+                    Text(product.name).font(.system(size: 15, weight: .bold)).lineLimit(2)
+                    Text(product.keyActive + (fit.map { " · התאמה \($0)%" } ?? "")).font(.system(size: 11)).foregroundStyle(Theme.muted).lineLimit(2)
                 }
                 Spacer(minLength: 4)
                 Text(shekels(product.price)).font(.system(size: 14, weight: .medium)).monospacedDigit()
             }
-            if !reason.isEmpty {
+            if let reason = step.reason, !reason.isEmpty {
                 Label(reason, systemImage: "sparkles")
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.sageText)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if !step.alternatives.isEmpty {
+            Text(step.amount).font(.system(size: 11.5)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+            if !original.alternatives.isEmpty {
                 Text("חלופות").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.muted)
-                if chosen[step.id] != nil {
-                    altRow(step: step, product: step.product, tradeOff: "ההמלצה המקורית")
+                if swapped {
+                    altRow(step: step, product: original.product, tradeOff: "ההמלצה המקורית")
                 }
-                ForEach(step.alternatives.filter { $0.product.id != product.id }) { alt in
+                ForEach(original.alternatives.filter { $0.product.id != product.id }) { alt in
                     altRow(step: step, product: alt.product, tradeOff: alt.tradeOff)
                 }
             }
         }
-        .dewyCard(padding: 10, highlighted: chosen[step.id] != nil)
+        .dewyCard(padding: 10, highlighted: swapped)
     }
 
     private func altRow(step: RoutineStep, product: Product, tradeOff: String) -> some View {
         Button {
-            withAnimation { chosen[step.id] = product.id == step.product.id ? nil : product }
+            withAnimation {
+                let k = key(step)
+                let originalID = (routine.morning + routine.evening).first { key($0) == k }?.product.id
+                chosen[k] = product.id == originalID ? nil : product
+            }
         } label: {
             HStack(spacing: 8) {
                 ProductTile(product: product, size: 32, corner: 7)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(product.name).font(.system(size: 12, weight: .semibold)).lineLimit(1)
-                    Text(tradeOff).font(.system(size: 11)).foregroundStyle(Theme.muted).lineLimit(1)
+                    Text("\(product.brand) · \(product.name)").font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                    Text(tradeOff).font(.system(size: 11)).foregroundStyle(Theme.muted).lineLimit(2)
                 }
                 Spacer(minLength: 4)
                 Text(shekels(product.price)).font(.system(size: 12)).monospacedDigit()

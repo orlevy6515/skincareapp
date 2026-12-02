@@ -1,19 +1,20 @@
 import SwiftUI
 
-/// The questionnaire, one question per screen. Prefilled from the AI scan; the user's answer always wins.
+/// The questionnaire, one question per screen. Prefilled from the photo analysis; the user's answer always wins.
 enum QuizStep: Int, CaseIterable {
-    case gender, age, skinType, feel, aiConfirm, mainConcern, followUp, severity,
-         reactions, currentRoutine, health, climate, lifestyle, routineStyle, goals
+    case gender, age, skinType, feel, aiConfirm, ranking, followUp, severity,
+         reactions, currentRoutine, health, climate, lifestyle, routineStyle
 
     var heroIndex: Int { rawValue % Photos.faces.count }
 }
 
+/// All questions live in one screen with its own back button, so going back always moves exactly one question.
 struct QuizStepView: View {
     @Environment(AppModel.self) private var model
-    let index: Int
     @Binding var path: [ScanStep]
 
-    private var step: QuizStep { QuizStep.allCases[min(index, QuizStep.allCases.count - 1)] }
+    private var index: Int { min(max(model.quizIndex, 0), QuizStep.allCases.count - 1) }
+    private var step: QuizStep { QuizStep.allCases[index] }
     private var quiz: QuizAnswers { model.quiz }
 
     var body: some View {
@@ -21,10 +22,13 @@ struct QuizStepView: View {
             VStack(alignment: .leading, spacing: 0) {
                 hero
                 VStack(alignment: .leading, spacing: 12) {
-                    QuizProgress(current: index, total: QuizStep.allCases.count)
+                    QuizProgress(current: index, total: QuizStep.allCases.count) { i in
+                        withAnimation(.snappy) { model.quizIndex = i }
+                    }
                     content
                 }
                 .padding(16)
+                .padding(.bottom, 8)
                 .background(
                     UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24)
                         .fill(Theme.porcelain)
@@ -33,28 +37,42 @@ struct QuizStepView: View {
                 .padding(.bottom, -24)
             }
         }
+        .id(index)
         .background(Theme.porcelain)
         .ignoresSafeArea(edges: .top)
         .safeAreaInset(edge: .bottom) { footer }
         .navigationTitle("שאלה \(index + 1) מתוך \(QuizStep.allCases.count)")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
+        .navigationBarBackButtonHidden(true)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button { back() } label: {
+                    Image(systemName: "chevron.backward")
+                        .font(.system(size: 15, weight: .semibold))
+                        .frame(width: 34, height: 34)
+                        .background(Circle().fill(.ultraThinMaterial))
+                }
+                .foregroundStyle(Theme.ink)
+                .accessibilityLabel("חזרה")
+            }
+        }
     }
 
-    // MARK: Hero photo (Promise-style: a calm photo above a card)
+    // MARK: Hero photo (a calm photo above a card)
 
     private var hero: some View {
         Color.clear
-            .frame(height: 280)
+            .frame(height: 210)
             .overlay {
                 AssetPhoto(name: "quiz_\(step.rawValue)") {
                     AssetPhoto(name: Photos.face(step.heroIndex)) {
                         LinearGradient(colors: [Theme.stone, Theme.sage], startPoint: .topLeading, endPoint: .bottomTrailing)
                             .overlay(alignment: .bottom) {
                                 Image(systemName: heroSymbol)
-                                    .font(.system(size: 48, weight: .ultraLight))
+                                    .font(.system(size: 44, weight: .ultraLight))
                                     .foregroundStyle(Theme.ink.opacity(0.45))
-                                    .padding(.bottom, 56)
+                                    .padding(.bottom, 48)
                             }
                     }
                 }
@@ -67,14 +85,14 @@ struct QuizStepView: View {
         case .gender, .age: "person"
         case .skinType, .feel: "drop"
         case .aiConfirm: "sparkles"
-        case .mainConcern, .followUp, .severity: "viewfinder"
+        case .ranking: "list.number"
+        case .followUp, .severity: "viewfinder"
         case .reactions: "exclamationmark.shield"
         case .currentRoutine: "list.bullet"
         case .health: "heart"
         case .climate: "sun.max"
         case .lifestyle: "moon.zzz"
         case .routineStyle: "clock"
-        case .goals: "flag"
         }
     }
 
@@ -88,7 +106,7 @@ struct QuizStepView: View {
             } else {
                 Button(index == QuizStep.allCases.count - 1 ? "לסיכום הפרופיל" : "הבא") { next() }
                     .buttonStyle(.dewyPrimary)
-                    .disabled(step == .goals && quiz.goals.isEmpty)
+                    .disabled(step == .ranking && quiz.ranking.isEmpty)
             }
         }
         .padding(.horizontal, 16)
@@ -98,9 +116,17 @@ struct QuizStepView: View {
 
     private func next() {
         if index + 1 < QuizStep.allCases.count {
-            path.append(.quiz(index + 1))
+            withAnimation(.snappy) { model.quizIndex = index + 1 }
         } else {
             path.append(.summary)
+        }
+    }
+
+    private func back() {
+        if index > 0 {
+            withAnimation(.snappy) { model.quizIndex = index - 1 }
+        } else if !path.isEmpty {
+            path.removeLast()
         }
     }
 
@@ -126,7 +152,12 @@ struct QuizStepView: View {
         case .skinType:
             QuizTitle("מה סוג העור שלך?", "מילאנו מראש לפי הסריקה. אפשר לשנות.")
             IconGrid(options: [("יבש", "sun.dust"), ("שמן", "drop.fill"), ("מעורב", "circle.lefthalf.filled"), ("רגיל", "circle"), ("רגיש", "hand.raised"), ("לא יודעת", "questionmark.circle")],
-                     selection: $quiz.skinType, aiPick: "מעורב")
+                     selection: $quiz.skinType, aiPick: quiz.photoAnalysis?.suggestedSkinType ?? "מעורב")
+            if let a = quiz.photoAnalysis, quiz.skinType == "יבש", a.metric("shine") >= 0.45 {
+                InfoNote(title: "בתמונה ראינו ברק באזור T", text: "ייתכן שהעור יבש בלחיים ושומני במצח ובאף, כלומר מעורב. השאלה הבאה תעזור לנו להחליט.")
+            } else if let a = quiz.photoAnalysis, quiz.skinType == "שמן", a.metric("shine") < 0.2 {
+                InfoNote(title: "בתמונה העור נראה די מט", text: "אולי צילמת מיד אחרי ניקוי. השאלה הבאה תעזור לנו להחליט.")
+            }
 
         case .feel:
             QuizTitle("איך העור מרגיש שעה אחרי הניקוי?", quiz.skinType == "לא יודעת" ? "התשובה תעזור לנו לקבוע את סוג העור שלך." : "בלי קרם, בלי איפור.")
@@ -136,15 +167,9 @@ struct QuizStepView: View {
             QuizTitle("זה מה שהסריקה ראתה", "אשרי או תקני. התשובה שלך תמיד קובעת.")
             AIConfirmList(quiz: quiz)
 
-        case .mainConcern:
-            QuizTitle("על מה הכי חשוב לך לעבוד?", "בחרי תחום אחד להתחלה. בשלבים הבאים נטפל גם בשאר.")
-            VStack(spacing: 8) {
-                ForEach(ConcernGroup.allCases) { group in
-                    OptionCard(title: group.rawValue, icon: group.icon, isSelected: quiz.mainConcernGroup == group) {
-                        quiz.mainConcernGroup = group
-                    }
-                }
-            }
+        case .ranking:
+            QuizTitle("על מה הכי דחוף לך לעבוד?", "לחצי לפי סדר הדחיפות, עד \(QuizAnswers.maxRanked). כל תחום יהיה שלב בתוכנית, לפי הסדר שבחרת.")
+            RankingPicker(quiz: quiz)
 
         case .followUp:
             FollowUpView(quiz: quiz)
@@ -200,7 +225,7 @@ struct QuizStepView: View {
 
         case .routineStyle:
             QuizTitle("איזו שגרה מתאימה לך?", nil)
-            OptionCard(title: "מינימליסטית", subtitle: "3 מוצרים חיוניים בלבד", icon: "3.circle", isSelected: quiz.routineStyle == "מינימליסטית") { quiz.routineStyle = "מינימליסטית" }
+            OptionCard(title: "מינימליסטית", subtitle: "ניקוי, טיפול אחד, קרם והגנה", icon: "3.circle", isSelected: quiz.routineStyle == "מינימליסטית") { quiz.routineStyle = "מינימליסטית" }
             OptionCard(title: "שגרה מאוזנת", subtitle: "4–5 שלבים, בוקר וערב", icon: "5.circle", isSelected: quiz.routineStyle == "שגרה מאוזנת") { quiz.routineStyle = "שגרה מאוזנת" }
             OptionCard(title: "טקס מלא", subtitle: "7 שלבים ויותר, בסגנון קוריאני", icon: "7.circle", isSelected: quiz.routineStyle == "טקס מלא") { quiz.routineStyle = "טקס מלא" }
             SubTitle("תקציב לשלב (4–8 שבועות)")
@@ -214,9 +239,6 @@ struct QuizStepView: View {
             }
             Toggle("רק מוצרים בלי בישום", isOn: $quiz.fragranceFree).tint(Theme.sageDeep)
 
-        case .goals:
-            QuizTitle("מה 3 היעדים הכי חשובים לך?", "לחצי לפי סדר החשיבות. היעד הראשון יהיה המוקד של השלב הראשון.")
-            GoalsPicker(quiz: quiz)
         }
     }
 }
@@ -226,6 +248,7 @@ struct QuizStepView: View {
 struct QuizProgress: View {
     let current: Int
     let total: Int
+    var onJump: ((Int) -> Void)? = nil
 
     var body: some View {
         HStack(spacing: 4) {
@@ -233,9 +256,13 @@ struct QuizProgress: View {
                 Capsule()
                     .fill(i <= current ? Theme.ink : Theme.track)
                     .frame(height: 3)
+                    .padding(.vertical, 8)
+                    .contentShape(Rectangle())
+                    .onTapGesture { onJump?(i) }
             }
         }
-        .padding(.top, 4)
+        .accessibilityElement()
+        .accessibilityLabel("שאלה \(current + 1) מתוך \(total)")
     }
 }
 
@@ -415,7 +442,7 @@ struct AIConfirmList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            ForEach(Mock.aiFindings.filter(\.isPrefilled)) { f in
+            ForEach(quiz.aiFindings.filter(\.isPrefilled)) { f in
                 if let c = Taxonomy.concern(f.concernID) {
                     let on = (quiz.severity[f.concernID] ?? 0) > 0
                     HStack(spacing: 10) {
@@ -435,7 +462,7 @@ struct AIConfirmList: View {
                 }
             }
 
-            let questions = Mock.aiFindings.filter(\.isQuestion)
+            let questions = quiz.aiFindings.filter(\.isQuestion)
             if !questions.isEmpty {
                 SubTitle("כאן נשמח לעזרה שלך")
                 ForEach(questions) { f in
@@ -522,7 +549,7 @@ struct ConcernPicker: View {
                 SeverityRow(concern: c, value: Binding(
                     get: { quiz.severity[c.id] ?? 0 },
                     set: { quiz.severity[c.id] = $0 }),
-                    fromAI: Mock.aiFindings.contains { $0.concernID == c.id && $0.isPrefilled })
+                    fromAI: quiz.aiFindings.contains { $0.concernID == c.id && $0.isPrefilled })
             }
         }
     }
@@ -668,45 +695,49 @@ struct ClimateCard: View {
     }
 }
 
-struct GoalsPicker: View {
+/// Rank areas by urgency: tap in order, a number appears on each card. Each area becomes a stage.
+struct RankingPicker: View {
     @Bindable var quiz: QuizAnswers
 
     var body: some View {
         VStack(spacing: 8) {
-            if quiz.selectedConcerns.isEmpty {
-                Text("לא סימנת עדיין שום דבר. אפשר לחזור אחורה ולבחור.").captionStyle()
-            }
-            ForEach(quiz.selectedConcerns) { c in
-                let rank = quiz.goals.firstIndex(of: c.id)
-                Button { withAnimation(.snappy) { quiz.toggleGoal(c.id) } } label: {
+            ForEach(ConcernGroup.allCases) { group in
+                let rank = quiz.ranking.firstIndex(of: group)
+                let full = rank == nil && quiz.ranking.count >= QuizAnswers.maxRanked
+                let seen = quiz.aiFindings.contains { f in f.isPrefilled && Taxonomy.concern(f.concernID)?.group == group }
+                Button { withAnimation(.snappy) { quiz.toggleRank(group) } } label: {
                     HStack(spacing: 12) {
                         ZStack {
-                            Circle().fill(rank != nil ? Theme.ink : Theme.warm).frame(width: 30, height: 30)
-                            if let rank { Text("\(rank + 1)").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white) }
+                            Circle().fill(rank != nil ? Theme.ink : Theme.warm).frame(width: 34, height: 34)
+                            if let rank {
+                                Text("\(rank + 1)").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                            } else {
+                                Image(systemName: group.icon).font(.system(size: 15, weight: .light))
+                            }
                         }
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(c.title).font(.system(size: 14, weight: .semibold))
-                            Text("\(c.group.rawValue) · \(SeverityLevel.titles[quiz.severity[c.id] ?? 1])").captionStyle()
+                            Text(group.rawValue).font(.system(size: 15, weight: rank != nil ? .semibold : .regular))
+                            if let rank {
+                                Text("שלב \(rank + 1) · \(Program.name(group))").captionStyle()
+                            }
                         }
-                        Spacer()
+                        Spacer(minLength: 4)
+                        if seen { Chip(title: "זוהה בסריקה", kind: .ai, systemImage: "sparkles") }
                     }
                     .foregroundStyle(Theme.ink)
-                    .dewyCard(padding: 10, highlighted: rank != nil)
+                    .dewyCard(padding: 12, highlighted: rank != nil)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .disabled(rank == nil && quiz.goals.count >= 3)
-                .opacity(rank == nil && quiz.goals.count >= 3 ? 0.5 : 1)
+                .disabled(full)
+                .opacity(full ? 0.5 : 1)
+                .accessibilityAddTraits(rank != nil ? .isSelected : [])
             }
-        }
-        .onAppear {
-            if quiz.goals.isEmpty {
-                // Suggest: main-concern items first, then by severity.
-                let sorted = quiz.selectedConcerns.sorted {
-                    let a = ($0.group == quiz.mainConcernGroup ? 10 : 0) + (quiz.severity[$0.id] ?? 0)
-                    let b = ($1.group == quiz.mainConcernGroup ? 10 : 0) + (quiz.severity[$1.id] ?? 0)
-                    return a > b
-                }
-                quiz.goals = Array(sorted.prefix(3).map(\.id))
+            if !quiz.ranking.isEmpty {
+                Button("לנקות את הבחירה") { withAnimation(.snappy) { quiz.ranking = [] } }
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
@@ -738,18 +769,32 @@ struct QuizSummaryView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(RoundedRectangle(cornerRadius: 12).fill(Theme.stone))
 
-                SubTitle("היעדים שלך")
-                ForEach(Array(quiz.goals.enumerated()), id: \.element) { i, id in
-                    if let c = Taxonomy.concern(id) {
+                SubTitle("סדר העדיפות שלך")
+                ForEach(Array(quiz.ranking.enumerated()), id: \.element) { i, group in
+                    let id = quiz.goal(for: group)
+                    Button {
+                        model.quizIndex = QuizStep.ranking.rawValue
+                        path.removeLast()
+                    } label: {
                         HStack {
                             Text("\(i + 1)").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
                                 .frame(width: 24, height: 24).background(Circle().fill(Theme.ink))
-                            Text(c.title).font(.system(size: 14, weight: .semibold))
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(group.rawValue).font(.system(size: 14, weight: .semibold))
+                                Text(Taxonomy.concern(id)?.title ?? "").captionStyle()
+                            }
                             Spacer()
                             SeverityDots(level: quiz.severity[id] ?? 1, active: false)
                             Text(SeverityLevel.titles[quiz.severity[id] ?? 1]).captionStyle()
                         }
+                        .foregroundStyle(Theme.ink)
                     }
+                    .buttonStyle(.plain)
+                }
+
+                if let analysis = quiz.photoAnalysis {
+                    SubTitle("מה ראינו בתמונה")
+                    PhotoFindingsSummary(analysis: analysis)
                 }
 
                 SubTitle("מה עוד לקחנו בחשבון")
@@ -781,7 +826,10 @@ struct QuizSummaryView: View {
 
                 Button("לבניית השגרה שלי") { path.append(.offer) }
                     .buttonStyle(.dewyPrimary)
-                Button("לתקן תשובות") { path.removeLast() }
+                Button("לתקן תשובות") {
+                    model.quizIndex = 0
+                    path.removeLast()
+                }
                     .buttonStyle(.dewySecondary)
             }
             .padding(16)

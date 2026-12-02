@@ -198,6 +198,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Dewy;
+				INFOPLIST_KEY_NSCameraUsageDescription = "המצלמה משמשת לצילום הפנים לניתוח העור. התמונה מנותחת בטלפון ולא נשלחת לשום מקום.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -227,6 +228,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Dewy;
+				INFOPLIST_KEY_NSCameraUsageDescription = "המצלמה משמשת לצילום הפנים לניתוח העור. התמונה מנותחת בטלפון ולא נשלחת לשום מקום.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

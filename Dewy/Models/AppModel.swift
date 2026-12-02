@@ -14,6 +14,8 @@ final class AppModel {
     var packageArrivedOn = "15.11"
 
     // Today's routine
+    var morning: [RoutineStep] = Mock.morning
+    var evening: [RoutineStep] = Mock.evening
     var daypart: Daypart = .morning
     var doneSteps: Set<String> = ["m1", "m2"]
 
@@ -30,6 +32,7 @@ final class AppModel {
     var quiz = QuizAnswers()
     var hasConsented = false
     var hasScanned = false
+    var quizIndex = 0
 
     // Successes
     var successes: [SuccessEntry] = []
@@ -43,7 +46,7 @@ final class AppModel {
     var cartTotal: Int { cart.reduce(0) { $0 + $1.product.price * $1.quantity } }
 
     func steps(for part: Daypart) -> [RoutineStep] {
-        part == .morning ? Mock.morning : Mock.evening
+        part == .morning ? morning : evening
     }
 
     func doneCount(for part: Daypart) -> Int {
@@ -77,6 +80,18 @@ final class AppModel {
         packageState = .awaitingDelivery
         dayInStage = 0
         points += stages[currentStageIndex].price
+    }
+
+    /// A new program bought from the scan: stage 1 of the person's own plan, waiting for delivery.
+    func startProgram(_ program: [Stage], morning: [RoutineStep], evening: [RoutineStep], paid: Int) {
+        stages = program
+        currentStageIndex = 0
+        packageState = .awaitingDelivery
+        dayInStage = 0
+        doneSteps = []
+        self.morning = morning
+        self.evening = evening
+        hasScanned = true
     }
 
     /// "My package arrived": day 1 of the new stage starts now.

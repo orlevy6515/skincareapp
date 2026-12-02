@@ -77,7 +77,11 @@ struct CreatorStoreView: View {
                             Text("״\(note)״").font(.system(size: 12)).foregroundStyle(Color(hex: 0x5A5550))
                             HStack {
                                 Text(shekels(product.price)).font(.system(size: 14, weight: .medium)).monospacedDigit()
-                                Chip(title: "מתאים לך \(product.match)%", kind: .ai)
+                                if let fit = Recommender.fit(product, model.quiz) {
+                                    Chip(title: "מתאים לך \(fit)%", kind: .ai)
+                                } else {
+                                    Chip(title: "לא מומלץ לך")
+                                }
                                 Spacer()
                                 Button("הוספה לסל") { model.addToCart(product) }
                                     .font(.system(size: 12))

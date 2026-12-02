@@ -73,7 +73,7 @@ struct HomeView: View {
                     .frame(width: 46, height: 46)
                     .overlay(Text("\(model.dayInStage)").font(.system(size: 15, weight: .light)).monospacedDigit())
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("היום: שגרת בוקר \(model.doneCount(for: .morning))/\(Mock.morning.count) · ערב \(model.doneCount(for: .evening))/\(Mock.evening.count)")
+                    Text("היום: שגרת בוקר \(model.doneCount(for: .morning))/\(model.morning.count) · ערב \(model.doneCount(for: .evening))/\(model.evening.count)")
                         .font(.system(size: 14, weight: .semibold))
                     Text("יום \(model.dayInStage) מתוך \(model.currentStage.plannedDays) · עוד \(model.daysLeft) ימים לסיום השלב")
                         .captionStyle()

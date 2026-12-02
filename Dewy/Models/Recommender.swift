@@ -1,11 +1,14 @@
 import Foundation
 
-/// Mock rule-based recommender. The real engine lives on the server (spec section 5);
-/// this one only makes the demo routine react to the questionnaire.
+/// Mock rule-based recommender over the real catalog. The production engine lives on the server
+/// (spec section 5); this one follows the same rules so the demo reacts to every answer:
+/// hard safety exclusions first, then a fit score per product, then the budget.
 enum Recommender {
     struct Routine {
         var morning: [RoutineStep]
         var evening: [RoutineStep]
+        /// Set when even the cheapest safe routine costs more than the budget.
+        var minimumOverBudget: Int? = nil
 
         var uniqueProducts: [Product] {
             var seen = Set<String>()
@@ -14,116 +17,378 @@ enum Recommender {
         var total: Int { uniqueProducts.reduce(0) { $0 + $1.price } }
     }
 
-    static func routine(for q: QuizAnswers) -> Routine {
-        let goals = q.goals.isEmpty ? q.selectedConcerns.prefix(3).map(\.id) : q.goals
-        let has: (String) -> Bool = { id in goals.contains(id) || (q.severity[id] ?? 0) >= 2 }
-        let sensitive = q.reactionToActives.hasPrefix("רגישה") || has("redness") || has("rosacea") || has("compromised_barrier")
-        let oily = q.skinType == "שמן" || q.skinType == "מעורב" || has("oiliness")
-        let humid = q.cityClimate.humidity >= 60
-        let group = q.mainConcernGroup
+    // MARK: - Profile
 
-        func title(_ id: String) -> String { Taxonomy.concern(id)?.title ?? "" }
-        func goalFor(_ ids: [String]) -> String? { ids.first { goals.contains($0) }.map(title) }
+    /// Everything the recommender needs, derived once from the answers.
+    struct Profile {
+        let goals: [String]
+        let weights: [String: Double]
+        let mainIDs: Set<String>
+        let skin: String
+        let oily: Bool
+        let dry: Bool
+        let humid: Bool
+        let sensitive: Bool
+        let verySensitive: Bool
+    }
 
-        // Cleanser
-        let cleanser = step("c", "ניקוי", Mock.riceCleanser, "כמות של אפונה, לעסות דקה ולשטוף",
-                            reason: sensitive ? "ניקוי עדין בלי סבון חריף, כי העור שלך מגיב בקלות." : "ניקוי עדין ששומר על מחסום העור.")
+    /// `focus` is the area the stage treats; by default the person's most urgent one.
+    static func profile(_ q: QuizAnswers, focus: ConcernGroup? = nil) -> Profile {
+        let group = focus ?? q.mainConcernGroup
+        var goals = q.effectiveGoals
+        let focusGoal = q.goal(for: group)
+        goals.removeAll { $0 == focusGoal }
+        goals.insert(focusGoal, at: 0)
 
-        // Toner
-        var toner: RoutineStep?
-        if (group == .acne || group == .texture || has("acne_comedonal_closed") || has("acne_comedonal_open")) && !sensitive {
-            toner = step("t", "טונר", Mock.bhaToner, "על פד, בערב בלבד, 3 פעמים בשבוע",
-                         reason: "סליצילית 0.5% פותחת נקבוביות סתומות. מתחילים 3 פעמים בשבוע. " + (goalFor(["acne_comedonal_closed", "acne_comedonal_open", "enlarged_pores"]).map { "יעד: \($0)." } ?? ""))
-        } else if sensitive {
-            toner = step("t", "טונר", Mock.plumToner, "לטפוח בכפות הידיים עד ספיגה", reason: "פנתנול מרגיע ומחזק עור רגיש.")
-        } else {
-            toner = step("t", "טונר", Mock.riceToner, "לטפוח עד ספיגה", reason: "לחות קלה שמכינה את העור לסרום.")
+        var weights: [String: Double] = [:]
+        for c in q.selectedConcerns { weights[c.id] = 0.6 * Double(q.severity[c.id] ?? 1) }
+        let main = Taxonomy.inGroup(group).map(\.id)
+        for id in main { weights[id, default: 0] += 0.8 }
+        let rankWeights = [3.0, 2.0, 1.5, 1.0]
+        for (i, id) in goals.enumerated() {
+            weights[id, default: 0] += rankWeights[min(i, 3)] * (1 + 0.25 * Double(q.severity[id] ?? 1))
+        }
+        let mainGoals = goals.filter { main.contains($0) }
+
+        let skin = q.effectiveSkinType
+        let rosacea = q.conditions.contains("רוזציאה") || (q.severity["rosacea"] ?? 0) > 0
+        let verySensitive = q.reactionToActives.hasPrefix("רגישה מאוד") || skin == "רגיש" || rosacea
+            || (q.severity["compromised_barrier"] ?? 0) > 0
+        let sensitive = verySensitive || q.reactionToActives.hasPrefix("לפעמים") || (q.severity["redness"] ?? 0) >= 2
+
+        return Profile(
+            goals: goals,
+            weights: weights,
+            mainIDs: Set(mainGoals.isEmpty ? main : mainGoals),
+            skin: skin,
+            oily: skin == "שמן" || skin == "מעורב" || (q.severity["oiliness"] ?? 0) >= 2,
+            dry: skin == "יבש" || (q.severity["dryness"] ?? 0) >= 2,
+            humid: q.cityClimate.humidity >= 60,
+            sensitive: sensitive,
+            verySensitive: verySensitive
+        )
+    }
+
+    // MARK: - Safety (never learned away)
+
+    /// Why this product must not be offered to this person, or nil when it is allowed.
+    static func exclusion(_ p: Product, _ q: QuizAnswers) -> String? {
+        let pr = profile(q)
+        return exclusion(p, q, pr)
+    }
+
+    private static func exclusion(_ p: Product, _ q: QuizAnswers, _ pr: Profile) -> String? {
+        var tags = p.tags
+        if p.has("bha") && p.isStrong { tags.insert("bha_strong") }
+        func hasAny(_ t: [String]) -> Bool { !tags.isDisjoint(with: t) }
+
+        if q.isChild {
+            let basics = ["ניקוי", "קרם", "הגנה"]
+            if !basics.contains(p.category) || !p.has("gentle") || p.has("oil") { return "לילדים: רק ניקוי עדין, לחות והגנה" }
+        }
+        if q.isPregnant && hasAny(["retinoid", "bha_strong"]) { return "לא מומלץ בהריון ובהנקה" }
+        if q.isTeen && hasAny(["retinoid", "strong"]) { return "חזק מדי לגיל 13–17" }
+        if q.prescriptions.contains("רואקוטן") && hasAny(["retinoid", "aha", "bha", "pha", "strong", "vitc", "azelaic", "tea_tree"]) {
+            return "בזמן טיפול ברואקוטן: רק לחות והגנה"
+        }
+        if (q.prescriptions.contains("טרטינואין (רטין־A)") || q.prescriptions.contains("אדפלן (דיפרין)")) && hasAny(["retinoid", "aha", "bha", "pha", "strong"]) {
+            return "מתנגש עם הטיפול במרשם שלך"
+        }
+        if pr.verySensitive && hasAny(["retinoid", "strong", "aha", "bha", "pha", "vitc", "tea_tree", "alcohol"]) {
+            return "חזק מדי לעור רגיש בשלב הזה"
+        }
+        if (pr.verySensitive || q.fragranceFree) && hasAny(["fragrance", "eo"]) { return "מכיל בישום, וביקשת בלי" }
+        if q.conditions.contains("אקזמה") && hasAny(["fragrance", "eo", "alcohol"]) { return "לא מתאים לעור עם אקזמה" }
+
+        let reacted: [(String, [String])] = [
+            ("רטינול", ["retinoid"]), ("חומצות (AHA/BHA)", ["aha", "bha", "pha"]), ("ויטמין C", ["vitc"]),
+            ("בישום", ["fragrance"]), ("שמנים אתריים", ["eo"]), ("אלכוהול", ["alcohol"]),
+        ]
+        for (answer, t) in reacted where q.reactedTo.contains(answer) && hasAny(t) {
+            return "מכיל \(answer), שהעור שלך הגיב אליו"
+        }
+        return nil
+    }
+
+    // MARK: - Fit score
+
+    private static func score(_ p: Product, _ pr: Profile) -> Double {
+        var s = 0.0
+        for c in p.concerns { s += pr.weights[c] ?? 0 }
+        if !p.skinTypes.isEmpty { s += p.skinTypes.contains(pr.skin) ? 1.0 : -1.5 }
+        if pr.verySensitive && p.skinTypes.contains("רגיש") { s += 1 }
+        if pr.oily || pr.humid {
+            if p.has("light") || p.has("gel") { s += 0.8 }
+            if p.has("rich") { s -= 1.2 }
+        }
+        if pr.dry && !pr.humid {
+            if p.has("rich") { s += 0.8 }
+            if p.has("light") { s -= 0.3 }
+        }
+        if pr.sensitive {
+            if p.has("gentle") { s += 0.6 }
+            if p.isStrong { s -= 1.0 }
+            if p.has("fragrance") { s -= 0.4 }
+        }
+        s += 0.3 * Double(p.rating - 4) + min(log10(Double(max(p.reviews, 1))) / 10, 0.4)
+        return s
+    }
+
+    private static func percent(_ s: Double) -> Int { Int(min(98, max(45, 60 + s * 6)).rounded()) }
+
+    /// Personal fit percentage for the shop, or nil when the product is excluded for safety.
+    static func fit(_ p: Product, _ q: QuizAnswers) -> Int? {
+        let pr = profile(q)
+        guard exclusion(p, q, pr) == nil else { return nil }
+        return percent(score(p, pr))
+    }
+
+    /// Fit for every product at once (the shop grid), computing the profile only once.
+    static func fits(_ q: QuizAnswers) -> [String: Int] {
+        let pr = profile(q)
+        var out: [String: Int] = [:]
+        for p in Catalog.all where exclusion(p, q, pr) == nil { out[p.id] = percent(score(p, pr)) }
+        return out
+    }
+
+    // MARK: - Routine
+
+    private struct Slot {
+        let key: String
+        let title: String
+        var product: Product
+        let pool: [Product]       // safe candidates for this slot, best first
+        let wantAM: Bool
+        let wantPM: Bool
+        let dropOrder: Int?       // nil = core step, never dropped
+
+        func usable(_ p: Product) -> Bool { (wantAM && p.time.fits(.morning)) || (wantPM && p.time.fits(.evening)) }
+    }
+
+    private static let order = ["oil", "cleanser", "toner", "essence", "hero", "serum2", "eye", "cream", "spf", "mask"]
+
+    static func routine(for q: QuizAnswers, focus: ConcernGroup? = nil) -> Routine {
+        let pr = profile(q, focus: focus)
+        let safe = Catalog.all.filter { exclusion($0, q, pr) == nil }
+        let scores = Dictionary(uniqueKeysWithValues: safe.map { ($0.id, score($0, pr)) })
+        func ranked(_ cats: [String], _ keep: (Product) -> Bool = { _ in true }) -> [Product] {
+            safe.filter { cats.contains($0.category) && keep($0) }
+                .sorted { (scores[$0.id] ?? 0, -$0.price) > (scores[$1.id] ?? 0, -$1.price) }
         }
 
-        // Serums
-        var amSerum: RoutineStep?
-        var pmSerum: RoutineStep?
-        switch group {
-        case .pigment:
-            let c = sensitive ? Mock.pureC : Mock.vitaminC
-            amSerum = step("s1", "סרום", c, "2–3 טיפות, לחכות דקה לפני הקרם",
-                           reason: "ויטמין C מבהיר כתמים ומגן מפני השמש. " + (goalFor(["solar_lentigines", "pih", "melasma", "dullness"]).map { "יעד: \($0)." } ?? "") + (sensitive ? " בחרנו ריכוז עדין כי העור שלך רגיש." : ""))
-            pmSerum = step("s2", "סרום", Mock.niacinamide, "2–3 טיפות", reason: "ניאצינאמיד מאחיד את הגוון בלילה ולא מתנגש עם ויטמין C.")
-        case .acne, .texture:
-            amSerum = step("s1", "סרום", Mock.niacinamide, "2–3 טיפות בוקר וערב",
-                           reason: "ניאצינאמיד 5% מאזן שומניות ומרגיע פצעונים. " + (goalFor(["acne_inflammatory", "oiliness", "enlarged_pores"]).map { "יעד: \($0)." } ?? ""))
-            pmSerum = amSerum.map { var s = $0; s.id = "s2"; return s }
-        case .aging:
-            amSerum = sensitive ? nil : step("s1", "סרום", Mock.vitaminC, "2–3 טיפות", reason: "נוגדן חמצון שמגן מפני הזדקנות מהשמש.")
-            pmSerum = step("s2", "עיניים", Mock.eyeCream, "נקודה קטנה, לטפוח בקמיצה", reason: "אדנוזין מרכך קמטוטים. רטינול נוסיף רק בשלב הבא, בהדרגה.")
-        case .redness:
-            pmSerum = step("s2", "מסכה", Mock.mugwort, "פעמיים בשבוע, 10 דקות", reason: "לענה מרגיעה אדמומיות. בלי חומצות בשלב הזה.")
-        case .hydration:
-            amSerum = step("s1", "סרום", oily ? Mock.niacinamide : Mock.seaweedMask, oily ? "2–3 טיפות" : "פעמיים בשבוע",
-                           reason: oily ? "מאזן שומן בלי לייבש." : "לחות עמוקה לעור יבש.")
-        case .eyes:
-            pmSerum = step("s2", "עיניים", Mock.eyeCream, "נקודה קטנה, לטפוח בקמיצה", reason: "מטפל בעיגולים ובנפיחות מתחת לעיניים.")
+        let style = q.routineStyle
+        let full = style == "טקס מלא"
+        let minimal = style == "מינימליסטית"
+        var slots: [Slot] = []
+        func add(_ key: String, _ title: String, _ pool: [Product], am: Bool, pm: Bool, drop: Int?) {
+            let usablePool = pool.filter { (am && $0.time.fits(.morning)) || (pm && $0.time.fits(.evening)) }
+            guard let first = usablePool.first else { return }
+            slots.append(Slot(key: key, title: title, product: first, pool: usablePool, wantAM: am, wantPM: pm, dropOrder: drop))
         }
 
-        // Moisturizer
-        let cream = (oily || humid)
-            ? step("m", "קרם", Mock.gelCream, "שכבה דקה", reason: humid ? "מרקם ג׳ל קליל, מתאים ללחות ב\(q.city)." : "לחות קלה שלא משמינה.")
-            : step("m", "קרם", Mock.centellaCream, "שכבה דקה, כולל צוואר", reason: "סנטלה וסרמידים מחזקים את מחסום העור.")
+        // The main treatment ("hero") for the concern the person chose first.
+        let heroPool = ranked(["סרום", "טיפול ממוקד"]) { !$0.has("patch") && !Set($0.concerns).isDisjoint(with: pr.mainIDs) }
+        let hero = heroPool.first
+        let heroIsRetinoid = hero?.isRetinoid ?? false
+        let heroIsExfoliant = hero?.isExfoliant ?? false
 
-        let sun = step("spf", "SPF", Mock.spf, "2 אצבעות, אחרון תמיד",
-                       reason: q.sunHabit.contains("לא משתמשת") ? "הצעד הכי חשוב בשגרה. בלי הגנה, כתמים ואדמומיות חוזרים." : "מדד UV \(q.cityClimate.uv) ב\(q.city). לחדש כל שעתיים בחוץ.")
+        // Cleansing
+        if !q.isChild && (full || q.makeup == "כל יום") {
+            add("oil", "ניקוי שמן", ranked(["ניקוי"]) { $0.has("oil") }, am: false, pm: true, drop: 2)
+        }
+        add("cleanser", "ניקוי", ranked(["ניקוי"]) { !$0.has("oil") }, am: true, pm: true, drop: nil)
 
-        var am: [RoutineStep] = [cleanser]
-        var pm: [RoutineStep] = [cleanser.with(id: "c2")]
-        switch q.routineStyle {
-        case "מינימליסטית":
-            am += [cream, sun]
-            pm += [cream.with(id: "m2")]
-        default:
-            if let toner, toner.product.id != Mock.bhaToner.id { am.append(toner) }
-            if let amSerum { am.append(amSerum) }
-            am += [cream, sun]
-            if let toner { pm.append(toner.with(id: "t2")) }
-            if let pmSerum { pm.append(pmSerum) }
-            pm.append(cream.with(id: "m2"))
+        // Toner: no acid toner on the same evenings as a retinoid or another acid.
+        if !minimal && !q.isChild {
+            let tonerPool = ranked(["טונר"]) { !(($0.isExfoliant) && (heroIsRetinoid || heroIsExfoliant)) }
+            add("toner", "טונר", tonerPool, am: true, pm: true, drop: 6)
+        }
+        if full {
+            add("essence", "אסנס", ranked(["אסנס"]), am: true, pm: true, drop: 3)
         }
 
-        var routine = Routine(morning: am, evening: pm)
-        fitBudget(&routine, budget: Int(q.budget))
+        if let hero {
+            slots.append(Slot(key: "hero", title: "טיפול", product: hero, pool: heroPool, wantAM: true, wantPM: true, dropOrder: nil))
+        }
+
+        // A second serum covers the part of the day the hero doesn't, or the next goal.
+        if !minimal, !q.isChild {
+            let heroBoth = hero?.time == .both
+            if full || !heroBoth {
+                let am = hero.map { !$0.time.fits(.morning) } ?? true || full
+                let pm = hero.map { !$0.time.fits(.evening) } ?? true || full
+                let pool = ranked(["סרום"]) { p in
+                    p.id != hero?.id && !(heroIsRetinoid && (p.isExfoliant || p.isRetinoid)) && !(p.isStrong && (hero?.isStrong ?? false))
+                }
+                add("serum2", "סרום", pool, am: am, pm: pm, drop: 5)
+            }
+        }
+
+        let focusGroup = focus ?? q.mainConcernGroup
+        let wantsEyes = full || focusGroup == .eyes || focusGroup == .aging
+            || pr.goals.contains { Taxonomy.concern($0)?.group == .eyes }
+        if wantsEyes && !minimal && !q.isChild && !q.isTeen {
+            add("eye", "עיניים", ranked(["עיניים"]) { !(heroIsRetinoid && $0.isRetinoid) }, am: true, pm: true, drop: 4)
+        }
+
+        add("cream", "קרם", ranked(["קרם"]), am: true, pm: true, drop: nil)
+        add("spf", "SPF", ranked(["הגנה"]), am: true, pm: false, drop: nil)
+
+        if full && !q.isChild {
+            add("mask", "מסכה", ranked(["מסכות"]) { !$0.id.contains("lip") }, am: false, pm: true, drop: 1)
+        }
+
+        // Budget: first cheaper products with the same purpose, then drop optional steps, then any safe cheaper product.
+        let budget = Int(q.budget)
+        func total() -> Int {
+            var seen = Set<String>()
+            return slots.map(\.product).filter { seen.insert($0.id).inserted }.reduce(0) { $0 + $1.price }
+        }
+        func swapCheaper(tolerance: Double) {
+            for i in slots.indices.sorted(by: { slots[$0].product.price > slots[$1].product.price }) where total() > budget {
+                let current = slots[i].product
+                let floor = (scores[slots[i].pool.first?.id ?? ""] ?? 0) - tolerance
+                if let cheaper = slots[i].pool
+                    .filter({ $0.price < current.price && (scores[$0.id] ?? 0) >= floor && slots[i].usable($0) })
+                    .max(by: { (scores[$0.id] ?? 0) < (scores[$1.id] ?? 0) }) {
+                    slots[i].product = cheaper
+                }
+            }
+        }
+        swapCheaper(tolerance: 2.5)
+        while total() > budget, let i = slots.indices.filter({ slots[$0].dropOrder != nil }).min(by: { slots[$0].dropOrder! < slots[$1].dropOrder! }) {
+            slots.remove(at: i)
+        }
+        swapCheaper(tolerance: 100)
+
+        // Build the steps.
+        let sorted = slots.sorted { (order.firstIndex(of: $0.key) ?? 99) < (order.firstIndex(of: $1.key) ?? 99) }
+        func steps(_ part: Daypart) -> [RoutineStep] {
+            sorted.filter { (part == .morning ? $0.wantAM : $0.wantPM) && $0.product.time.fits(part) }.map { slot in
+                let p = slot.product
+                return RoutineStep(
+                    id: "\(slot.key)-\(part == .morning ? "am" : "pm")",
+                    slot: slot.title,
+                    product: p,
+                    amount: p.howTo,
+                    alternatives: alternatives(for: p, in: slot.pool, scores: scores),
+                    reason: reason(for: p, slot: slot.title, q: q, pr: pr)
+                )
+            }
+        }
+        var routine = Routine(morning: steps(.morning), evening: steps(.evening))
+        if routine.total > budget { routine.minimumOverBudget = routine.total - budget }
         return routine
     }
 
-    /// Swap to cheaper products in the same category, then drop optional steps, until the stage fits the budget.
-    private static func fitBudget(_ r: inout Routine, budget: Int) {
-        for product in r.uniqueProducts.sorted(by: { $0.price > $1.price }) where r.total > budget {
-            if let cheaper = Mock.catalog.filter({ $0.category == product.category && $0.price < product.price }).min(by: { $0.price < $1.price }) {
-                replace(&r, product.id, with: cheaper)
-            }
+    // MARK: - Alternatives and reasons
+
+    /// The next best product, plus a cheaper one with a similar fit when there is one.
+    private static func alternatives(for p: Product, in pool: [Product], scores: [String: Double]) -> [Alternative] {
+        let others = pool.filter { $0.id != p.id }
+        guard let best = others.first else { return [] }
+        let mine = scores[p.id] ?? 0
+        let cheaper = others.filter { $0.id != best.id && $0.price < p.price && (scores[$0.id] ?? 0) >= mine - 2.5 }
+            .min { $0.price < $1.price }
+        let second = cheaper ?? others.dropFirst().first
+        return [best, second].compactMap { $0 }.map { alt in
+            Alternative(product: alt, tradeOff: tradeOff(alt, vs: p, fit: percent(scores[alt.id] ?? 0)))
         }
-        for slot in ["עיניים", "מסכה", "טונר", "סרום"] where r.total > budget {
-            r.morning.removeAll { $0.slot == slot }
-            r.evening.removeAll { $0.slot == slot }
+    }
+
+    private static func tradeOff(_ alt: Product, vs p: Product, fit: Int) -> String {
+        var parts = ["התאמה \(fit)%"]
+        let diff = alt.price - p.price
+        if diff < 0 { parts.append("זול ב־₪\(-diff)") } else if diff > 0 { parts.append("יקר ב־₪\(diff)") }
+        if (alt.has("light") || alt.has("gel")) && !(p.has("light") || p.has("gel")) { parts.append("מרקם קליל יותר") }
+        else if alt.has("rich") && !p.has("rich") { parts.append("עשיר יותר") }
+        else if alt.has("gentle") && !p.has("gentle") { parts.append("עדין יותר") }
+        else { parts.append(alt.keyActive) }
+        return parts.joined(separator: " · ")
+    }
+
+    /// "Why this for you", written from the person's answers and the product's own tags.
+    static func reason(for p: Product, slot: String, q: QuizAnswers, focus: ConcernGroup? = nil) -> String {
+        reason(for: p, slot: slot, q: q, pr: profile(q, focus: focus))
+    }
+
+    private static func reason(for p: Product, slot: String, q: QuizAnswers, pr: Profile) -> String {
+        var parts: [String] = []
+        let treats = pr.goals.filter { p.concerns.contains($0) }.compactMap { Taxonomy.concern($0)?.title }
+        if !treats.isEmpty { parts.append("מטפל ב: " + treats.joined(separator: ", ") + ".") }
+        parts.append(p.why)
+        switch slot {
+        case "ניקוי" where pr.sensitive:
+            parts.append("בחרנו ניקוי עדין כי העור שלך מגיב בקלות.")
+        case "קרם" where pr.humid && (p.has("light") || p.has("gel")):
+            parts.append("מרקם קליל שמתאים ללחות ב\(q.city).")
+        case "קרם" where pr.dry && p.has("rich"):
+            parts.append("עשיר מספיק לעור יבש.")
+        case "SPF":
+            parts.append(q.sunHabit.contains("לא משתמשת")
+                         ? "הצעד הכי חשוב בשגרה: בלי הגנה, כתמים ואדמומיות חוזרים."
+                         : "מדד UV \(q.cityClimate.uv) ב\(q.city). לחדש כל שעתיים בחוץ.")
+        case "טיפול":
+            parts.append("זה הטיפול המרכזי של השלב.")
+        default:
+            break
+        }
+        if q.isPregnant && p.has("mineral") { parts.append("מסנן מינרלי, בחירה שקטה בהריון.") }
+        return parts.joined(separator: " ")
+    }
+}
+
+// MARK: - Program
+
+/// The stage plan, built from the person's ranking: one area per stage, in their order.
+enum Program {
+    static func stages(for q: QuizAnswers) -> [Stage] {
+        var focuses: [(ConcernGroup, String?, String?)] = []   // area, custom name, custom goal
+        let pr = Recommender.profile(q)
+        // Irritated skin first gets calm: actives work badly on a weak barrier.
+        if pr.verySensitive && q.ranking.first != .redness {
+            focuses.append((.redness, "מחסום עור", "מחזקים את העור לפני חומרים פעילים."))
+        }
+        let ranked = q.ranking.isEmpty ? [q.mainConcernGroup] : q.ranking
+        for g in ranked where !(g == .redness && focuses.contains(where: { $0.0 == .redness })) { focuses.append((g, nil, nil)) }
+
+        let rewards: [RewardKind] = [.points(100), .discount(10), .gift, .freeShipping, .discount(15), .giftSet]
+        var stages: [Stage] = focuses.enumerated().map { i, f in
+            let level = q.severity[q.goal(for: f.0)] ?? 1
+            var weeks = level >= 3 ? 8 : level == 2 ? 6 : 4
+            if f.0 == .pigment || f.0 == .aging { weeks = max(weeks, 6) }
+            if f.1 != nil { weeks = 4 }
+            return Stage(id: i + 1, name: f.1 ?? name(f.0), weeks: weeks, goal: f.2 ?? goal(f.0),
+                         status: i == 0 ? .current : .locked, reward: rewards[i % rewards.count],
+                         price: Recommender.routine(for: q, focus: f.0).total, focus: f.0)
+        }
+        stages.append(Stage(id: stages.count + 1, name: "תחזוקה", weeks: 4, goal: "שומרים על מה שעובד, עם שגרה קצרה יותר.",
+                            status: .locked, reward: .giftSet, price: Recommender.routine(for: q, focus: ranked.first).total, focus: ranked.first))
+        return stages
+    }
+
+    static func name(_ g: ConcernGroup) -> String {
+        switch g {
+        case .acne: "פצעונים"
+        case .pigment: "הבהרה"
+        case .aging: "מיצוק"
+        case .texture: "מרקם ונקבוביות"
+        case .hydration: "איזון לחות"
+        case .redness: "הרגעה"
+        case .eyes: "אזור העיניים"
         }
     }
 
-    private static func replace(_ r: inout Routine, _ id: String, with p: Product) {
-        for i in r.morning.indices where r.morning[i].product.id == id { r.morning[i] = r.morning[i].swapped(to: p) }
-        for i in r.evening.indices where r.evening[i].product.id == id { r.evening[i] = r.evening[i].swapped(to: p) }
-    }
-
-    private static func step(_ id: String, _ slot: String, _ p: Product, _ amount: String, reason: String) -> RoutineStep {
-        RoutineStep(id: id, slot: slot, product: p, amount: amount, alternatives: alternatives(for: p), reason: reason)
-    }
-
-    /// Two alternatives from the same category, with a one-line trade-off each.
-    static func alternatives(for p: Product) -> [Alternative] {
-        Mock.catalog
-            .filter { $0.id != p.id && ($0.category == p.category || ($0.category == "קרמים" && p.category == "קרם")) }
-            .prefix(2)
-            .map { alt in
-                let trade = alt.price < p.price ? "זול יותר" : alt.price > p.price ? "עשיר יותר" : "מרקם אחר"
-                return Alternative(product: alt, tradeOff: "\(trade), \(alt.keyActive)")
-            }
+    static func goal(_ g: ConcernGroup) -> String {
+        switch g {
+        case .acne: "מרגיעים פצעונים ומונעים חדשים."
+        case .pigment: "מבהירים כתמים ומאחידים את הגוון."
+        case .aging: "מרככים קמטוטים ומשפרים גמישות."
+        case .texture: "מחליקים את המרקם ומהדקים את מראה הנקבוביות."
+        case .hydration: "מאזנים בין לחות לשומניות."
+        case .redness: "מרגיעים אדמומיות ומחזקים את מחסום העור."
+        case .eyes: "מרעננים ומטפלים בעיגולים ובקמטוטים."
+        }
     }
 }
 
@@ -131,14 +396,6 @@ extension RoutineStep {
     func with(id: String) -> RoutineStep {
         var s = self
         s.id = id
-        return s
-    }
-
-    func swapped(to p: Product) -> RoutineStep {
-        var s = self
-        s.product = p
-        s.alternatives = Recommender.alternatives(for: p)
-        s.reason = (reason ?? "") + " בחרנו חלופה שמתאימה לתקציב."
         return s
     }
 }
