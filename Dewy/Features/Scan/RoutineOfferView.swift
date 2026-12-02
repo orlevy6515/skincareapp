@@ -12,9 +12,13 @@ struct RoutineOfferView: View {
     @State private var showCheckout = false
     @State private var addMasks = false
     @State private var program: [Stage] = []
+    @State private var routines: [Recommender.Routine] = []
 
     private var stage: Stage? { program.indices.contains(stageIndex) ? program[stageIndex] : nil }
-    private var routine: Recommender.Routine { Recommender.routine(for: model.quiz, focus: stage?.focus) }
+    /// Each stage's routine is built on the one before it (see Program.plan).
+    private var routine: Recommender.Routine {
+        routines.indices.contains(stageIndex) ? routines[stageIndex] : Recommender.routine(for: model.quiz, focus: stage?.focus)
+    }
     private var steps: [RoutineStep] { part == .morning ? routine.morning : routine.evening }
 
     /// Swaps are kept per product slot (morning and evening share a product).
@@ -31,9 +35,11 @@ struct RoutineOfferView: View {
         }
     }
 
+    /// What this stage costs to buy: in later stages, products kept from the stage before are already at home.
     private var total: Int {
         var seen = Set<String>()
         let products = applied(routine.morning + routine.evening).map(\.product).filter { seen.insert($0.id).inserted }
+            .filter { stageIndex == 0 || !routine.carried.contains($0.id) || routine.isRefill($0) }
         return products.reduce(0) { $0 + $1.price } + (addMasks ? 24 : 0)
     }
 
@@ -54,6 +60,11 @@ struct RoutineOfferView: View {
                         .padding(10)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(RoundedRectangle(cornerRadius: 10).fill(Theme.sage))
+                }
+
+                if stageIndex > 0 {
+                    InfoNote(title: "נבנה על שלב \(stageIndex)",
+                             text: "\(routine.keptProducts.count) מוצרים ממשיכים מהשלב הקודם ו־\(routine.newProducts.count) חדשים. משלמים רק על החדשים ועל מילוי SPF.")
                 }
 
                 Picker("זמן", selection: $part) {
@@ -103,7 +114,13 @@ struct RoutineOfferView: View {
         .background(Theme.porcelain)
         .navigationTitle("התוכנית שלך")
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { if program.isEmpty { program = Program.stages(for: model.quiz) } }
+        .onAppear {
+            if program.isEmpty {
+                let plan = Program.plan(for: model.quiz)
+                program = plan.map(\.stage)
+                routines = plan.map(\.routine)
+            }
+        }
         .sheet(isPresented: $showCheckout) {
             CheckoutSheet(title: "חבילת שלב \(stage?.name ?? "")", total: total) {
                 var stages = program
@@ -152,12 +169,26 @@ struct RoutineOfferView: View {
             HStack(spacing: 10) {
                 ProductTile(product: product, size: 52, corner: 12)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("\(number). \(step.slot) · \(product.brand)").captionStyle()
+                    HStack(spacing: 6) {
+                        Text("\(number). \(step.slot) · \(product.brand)").captionStyle()
+                        if stageIndex > 0 {
+                            let kept = routine.carried.contains(product.id)
+                            Text(kept ? "ממשיך" : "חדש")
+                                .font(.dewy(10, .medium))
+                                .foregroundStyle(kept ? Theme.muted : Theme.sageText)
+                                .padding(.horizontal, 6).padding(.vertical, 1)
+                                .background(Capsule().fill(kept ? Theme.card : Theme.sage))
+                        }
+                    }
                     Text(product.name).font(.dewy(15, .bold)).lineLimit(2)
                     Text(product.keyActive + (fit.map { " · התאמה \($0)%" } ?? "")).font(.dewy(11)).foregroundStyle(Theme.muted).lineLimit(2)
                 }
                 Spacer(minLength: 4)
-                Text(shekels(product.price)).font(.dewy(14, .medium)).monospacedDigit()
+                if stageIndex > 0 && routine.carried.contains(product.id) && !routine.isRefill(product) {
+                    Text("כבר אצלך").font(.dewy(12)).foregroundStyle(Theme.muted)
+                } else {
+                    Text(shekels(product.price)).font(.dewy(14, .medium)).monospacedDigit()
+                }
             }
             if let reason = step.reason, !reason.isEmpty {
                 Label(reason, systemImage: "sparkles")

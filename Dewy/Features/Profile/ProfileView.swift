@@ -7,7 +7,15 @@ struct ProfileView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    ProfileHeader(person: Mock.me, isMe: true)
+                    ProfileHeader(person: Mock.me, isMe: true, streak: model.streak,
+                                  journey: model.sharesProgress
+                                    ? "אני ביום \(min(model.dayInStage, model.currentStage.plannedDays)) מתוך \(model.currentStage.plannedDays) · שלב ה\(model.currentStage.name)"
+                                    : nil,
+                                  skinTags: model.hasScanned
+                                    ? ["עור \(model.quiz.effectiveSkinType)", model.quiz.sensitivityText, model.quiz.ranking.first?.rawValue].compactMap { $0 }
+                                    : nil)
+
+                    ReorderCard(title: "מוצרים להזמנה חוזרת", showsWhenEmpty: true)
 
                     VStack(alignment: .leading, spacing: 8) {
                         Text("ההתקדמות שלי").font(.dewy(15, .semibold))
@@ -29,8 +37,23 @@ struct ProfileView: View {
                         }
                     }
 
+                    if !model.perfectWeeks.isEmpty {
+                        HStack(spacing: 10) {
+                            PerfectWeekBadge(size: 44)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("שבוע מושלם × \(model.perfectWeeks.count)").font(.dewy(14, .semibold))
+                                Text("7 ימים ברצף, בוקר וערב").captionStyle()
+                            }
+                            Spacer()
+                        }
+                        .dewyCard(padding: 10)
+                    }
+
                     VStack(spacing: 0) {
-                        settingsRow("נקודות והטבות", icon: "star", value: model.points.formatted())
+                        NavigationLink { RewardsView() } label: {
+                            settingsRowLabel("נקודות והטבות", icon: "star", value: model.points.formatted())
+                        }
+                        .buttonStyle(.plain)
                         Divider()
                         settingsRow("חשבון משפחתי", icon: "person.2", value: "הוספת ילד או נער/ה")
                         Divider()
@@ -70,6 +93,10 @@ struct ProfileView: View {
 struct ProfileHeader: View {
     let person: Person
     var isMe = false
+    var streak: Int? = nil
+    /// Public commitment line; defaults to the person's own.
+    var journey: String? = nil
+    var skinTags: [String]? = nil
     @State private var following = false
 
     var body: some View {
@@ -93,13 +120,20 @@ struct ProfileHeader: View {
             .padding(.top, -42)
             Text(person.name).font(.dewy(20, .semibold))
             Text(verbatim: "@\(person.handle)").captionStyle()
+            if let line = isMe ? journey : person.journey {
+                Label(line, systemImage: "flag.checkered")
+                    .font(.dewy(13, .medium))
+                    .foregroundStyle(Theme.sageText)
+                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .background(Capsule().fill(Theme.sage))
+            }
             HStack(spacing: 18) {
                 stat(person.followers.formatted(), "עוקבים")
                 stat("\(person.following)", "במעקב")
-                stat("\(person.streak)", "ימי רצף")
+                stat("\(streak ?? person.streak)", "ימי רצף")
             }
             FlowLayout {
-                ForEach(person.skin, id: \.self) { Chip(title: $0) }
+                ForEach(skinTags ?? person.skin, id: \.self) { Chip(title: $0) }
             }
         }
     }
@@ -169,9 +203,32 @@ struct PublicProfileView: View {
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var confirmReset = false
-    @State private var amReminder = true
-    @State private var pmReminder = true
     @State private var language = "עברית"
+
+    private func time(_ hour: KeyPath<ReminderSettings, Int>, _ minute: KeyPath<ReminderSettings, Int>,
+                      set: @escaping (inout ReminderSettings, Int, Int) -> Void) -> Binding<Date> {
+        Binding(
+            get: {
+                Calendar.current.date(bySettingHour: model.reminders[keyPath: hour], minute: model.reminders[keyPath: minute], second: 0, of: .now) ?? .now
+            },
+            set: { date in
+                var r = model.reminders
+                let c = Calendar.current.dateComponents([.hour, .minute], from: date)
+                set(&r, c.hour ?? 8, c.minute ?? 0)
+                model.updateReminders(r)
+            })
+    }
+
+    private func toggle(_ path: WritableKeyPath<ReminderSettings, Bool>) -> Binding<Bool> {
+        Binding(
+            get: { model.reminders[keyPath: path] },
+            set: { on in
+                var r = model.reminders
+                r[keyPath: path] = on
+                model.updateReminders(r)
+                if on && !r.allowed { Task { await model.enableReminders() } }
+            })
+    }
 
     var body: some View {
         Form {
@@ -181,9 +238,28 @@ struct SettingsView: View {
                     Text("English").tag("English")
                 }
             }
-            Section("תזכורות") {
-                Toggle("שגרת בוקר", isOn: $amReminder)
-                Toggle("שגרת ערב", isOn: $pmReminder)
+            Section {
+                Toggle("שגרת בוקר", isOn: toggle(\.morningOn))
+                if model.reminders.morningOn {
+                    DatePicker("שעה", selection: time(\.morningHour, \.morningMinute) { r, h, m in r.morningHour = h; r.morningMinute = m },
+                               displayedComponents: .hourAndMinute)
+                }
+                Toggle("שגרת ערב", isOn: toggle(\.eveningOn))
+                if model.reminders.eveningOn {
+                    DatePicker("שעה", selection: time(\.eveningHour, \.eveningMinute) { r, h, m in r.eveningHour = h; r.eveningMinute = m },
+                               displayedComponents: .hourAndMinute)
+                }
+            } header: {
+                Text("תזכורות")
+            } footer: {
+                if model.reminders.asked && !model.reminders.allowed {
+                    Text("ההתראות כבויות בהגדרות של הטלפון. אפשר להפעיל אותן בהגדרות > Dewy > עדכונים.")
+                }
+            }
+            Section("פרופיל ציבורי") {
+                Toggle("להציג \"אני ביום X מתוך Y\"", isOn: Binding(
+                    get: { model.sharesProgress },
+                    set: { model.sharesProgress = $0; model.save() }))
             }
             Section("פרטיות") {
                 Text("ייצוא הנתונים שלי")
@@ -199,9 +275,11 @@ struct SettingsView: View {
                 Text("גרסה 0.1 · נתוני הדגמה").captionStyle()
             }
         }
-        .confirmationDialog("למחוק את התשובות, הסריקה והסל ולחזור לנתוני ההדגמה?", isPresented: $confirmReset, titleVisibility: .visible) {
+        .alert("להתחיל מחדש?", isPresented: $confirmReset) {
             Button("להתחיל מחדש", role: .destructive) { model.resetDemo() }
             Button("ביטול", role: .cancel) {}
+        } message: {
+            Text("התשובות, הסריקה והסל יימחקו ונחזור לנתוני ההדגמה.")
         }
         .tint(Theme.sageDeep)
         .navigationTitle("הגדרות")

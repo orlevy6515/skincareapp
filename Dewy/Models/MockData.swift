@@ -49,20 +49,48 @@ enum Mock {
     // MARK: Program
 
     static let stages: [Stage] = [
-        Stage(id: 1, name: "איזון", weeks: 4, goal: "ניקוי עדין, לחות והגנה. בסיס יציב לעור.", status: .done(stars: 5), reward: .points(100), price: 239),
-        Stage(id: 2, name: "הרגעה", weeks: 6, goal: "מרגיע אדמומיות ומחזק את מחסום העור.", status: .done(stars: 4), reward: .discount(10), price: 284),
-        Stage(id: 3, name: "הבהרה", weeks: 8, goal: "מבהיר כתמים ומאחיד את הגוון.", status: .current, reward: .gift, price: 378),
-        Stage(id: 4, name: "מחסום עור", weeks: 6, goal: "מחזק את העור לפני חומרים פעילים חזקים יותר.", status: .locked, reward: .freeShipping, price: 296),
-        Stage(id: 5, name: "מיצוק", weeks: 8, goal: "מרקם חלק וגמישות.", status: .locked, reward: .discount(15), price: 342),
-        Stage(id: 6, name: "תחזוקה", weeks: 4, goal: "שומרים על מה שעובד.", status: .locked, reward: .giftSet, price: 219),
+        Stage(id: 1, name: "איזון", weeks: 4, goal: "ניקוי עדין, לחות והגנה. בסיס יציב לעור.", status: .done(stars: 5), reward: .discount(5), price: 239, focus: .hydration),
+        Stage(id: 2, name: "הרגעה", weeks: 6, goal: "מרגיע אדמומיות ומחזק את מחסום העור.", status: .done(stars: 4), reward: .discount(10), price: 184, focus: .redness),
+        Stage(id: 3, name: "הבהרה", weeks: 8, goal: "מבהיר כתמים ומאחיד את הגוון.", status: .current, reward: .discountGift(15), price: 198, focus: .pigment),
+        Stage(id: 4, name: "מרקם", weeks: 6, goal: "מחליק את המרקם ומהדק את מראה הנקבוביות.", status: .locked, reward: .discount(20), price: 156, focus: .texture),
+        Stage(id: 5, name: "מיצוק", weeks: 8, goal: "מרקם חלק וגמישות.", status: .locked, reward: .discountGift(25), price: 212, focus: .aging),
+        Stage(id: 6, name: "תחזוקה", weeks: 4, goal: "שומרים על מה שעובד.", status: .locked, reward: .giftSet, price: 119, focus: .pigment),
     ]
+
+    /// A believable record for the demo: most days full, some half, a few missed.
+    static func demoLog(days: Int, endingYesterday: Bool = true) -> [String: DayLog] {
+        var log: [String: DayLog] = [:]
+        let start = endingYesterday ? 1 : 0
+        for d in start..<(days + start) {
+            let k = (d * 7 + 3) % 23
+            log[DayKey.key(daysBefore: d)] = k == 0 ? DayLog() : k < 3 ? DayLog(morning: true, evening: false) : DayLog(morning: true, evening: true)
+        }
+        return log
+    }
+
+    /// Demo: vitamin C at level 1 for 18 days, one calm week so far and a weekly check due.
+    static var demoLadders: [ActiveFamily: ActiveProgress] {
+        let since = Calendar.current.date(byAdding: .day, value: -17, to: .now) ?? .now
+        let checked = Calendar.current.date(byAdding: .day, value: -8, to: .now)
+        return [.vitaminC: ActiveProgress(level: 1, since: since, calmWeeks: 1, lastCheck: checked)]
+    }
+
+    /// Demo: the stage 3 bottles were opened 17 days ago, the sunscreen and cleanser earlier, so the sunscreen is running low.
+    static var demoSupplyStart: [String: Date] {
+        func ago(_ days: Int) -> Date { Calendar.current.date(byAdding: .day, value: -days, to: .now) ?? .now }
+        var out: [String: Date] = [:]
+        for step in morning + evening { out[step.product.id] = ago(17) }
+        out[spf.id] = ago(36)
+        out[riceCleanser.id] = ago(60)
+        return out
+    }
 
     // MARK: People
 
-    static let maya = Person(id: "u1", name: "מאיה לוי", handle: "maya.skin", face: 0, skin: ["עור מעורב", "אדמומיות"], followers: 48_000, following: 210, streak: 61, isCreator: true)
-    static let shira = Person(id: "u2", name: "שירה כהן", handle: "shira.glow", face: 2, skin: ["עור יבש", "רגישות", "שגרה 7 שלבים"], followers: 1_240, following: 86, streak: 34)
-    static let dana = Person(id: "u3", name: "דנה", handle: "dana.k", face: 3, skin: ["עור שמן"], followers: 320, following: 140, streak: 12)
-    static let adi = Person(id: "u4", name: "עדי", handle: "adi.dew", face: 4, skin: ["עור רגיש"], followers: 95, following: 60, streak: 5)
+    static let maya = Person(id: "u1", name: "מאיה לוי", handle: "maya.skin", face: 0, skin: ["עור מעורב", "אדמומיות"], followers: 48_000, following: 210, streak: 61, isCreator: true, journey: "יום 34 מתוך 42 · הרגעה")
+    static let shira = Person(id: "u2", name: "שירה כהן", handle: "shira.glow", face: 2, skin: ["עור יבש", "רגישות", "שגרה 7 שלבים"], followers: 1_240, following: 86, streak: 34, journey: "יום 12 מתוך 56 · הבהרה")
+    static let dana = Person(id: "u3", name: "דנה", handle: "dana.k", face: 3, skin: ["עור שמן"], followers: 320, following: 140, streak: 12, journey: "יום 20 מתוך 28 · פצעונים")
+    static let adi = Person(id: "u4", name: "עדי", handle: "adi.dew", face: 4, skin: ["עור רגיש"], followers: 95, following: 60, streak: 5, journey: "יום 5 מתוך 28 · מחסום עור")
     static let following: [Person] = [maya, shira, dana, adi]
 
     static let me = Person(id: "me", name: "נועה", handle: "noa.dewy", face: 1, skin: ["עור מעורב", "רגישות קלה"], followers: 112, following: 4, streak: 18)

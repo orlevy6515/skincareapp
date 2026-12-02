@@ -90,6 +90,7 @@ enum RewardKind: Equatable, Codable {
     case gift
     case freeShipping
     case giftSet
+    case discountGift(Int)
 
     var title: String {
         switch self {
@@ -97,7 +98,24 @@ enum RewardKind: Equatable, Codable {
         case .discount(let p): "\(p)% הנחה"
         case .gift: "מוצר מתנה"
         case .freeShipping: "משלוח חינם"
-        case .giftSet: "ערכת מתנה"
+        case .giftSet: "25% הנחה + ערכת מתנה"
+        case .discountGift(let p): "\(p)% הנחה + מוצר מתנה"
+        }
+    }
+
+    /// Discount on everything bought while this stage is active (shop and the next package).
+    var discountPercent: Int {
+        switch self {
+        case .discount(let p), .discountGift(let p): p
+        case .giftSet: 25
+        default: 0
+        }
+    }
+
+    var includesGift: Bool {
+        switch self {
+        case .gift, .giftSet, .discountGift: true
+        default: false
         }
     }
 }
@@ -112,8 +130,10 @@ struct Stage: Identifiable, Equatable, Codable {
     var price: Int
     /// The area this stage treats, for stages built from the questionnaire.
     var focus: ConcernGroup? = nil
+    /// Days added when the skin wasn't ready to move on yet.
+    var extraDays: Int? = nil
 
-    var plannedDays: Int { weeks * 7 }
+    var plannedDays: Int { weeks * 7 + (extraDays ?? 0) }
 }
 
 /// Where the current stage package is in its life cycle.
@@ -132,6 +152,8 @@ struct Person: Identifiable, Hashable {
     let following: Int
     let streak: Int
     var isCreator = false
+    /// Public commitment, e.g. "יום 34 מתוך 42 · הרגעה".
+    var journey: String? = nil
 }
 
 struct Finding: Identifiable {

@@ -187,13 +187,14 @@ final class QuizAnswers {
     }
 
     /// Skin type, worked out from the "how does it feel" answer when the person doesn't know.
+    /// The "after cleansing" test is more reliable than a guess or the photo, so it wins when it is clear.
     var effectiveSkinType: String {
-        guard skinType == "לא יודעת" else { return skinType }
+        if skinType == "רגיש" { return skinType }
         switch feelAfterCleansing {
         case "מתוח ויבש": return "יבש"
         case "שומני בכל הפנים": return "שמן"
         case "שומני באזור T עד הצהריים": return "מעורב"
-        default: return "רגיל"
+        default: return skinType == "לא יודעת" ? "רגיל" : skinType
         }
     }
 

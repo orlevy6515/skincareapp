@@ -38,6 +38,27 @@ final class AppModel {
     // Successes
     var successes: [SuccessEntry] = []
 
+    // Journey: daily log, readiness, streaks, reminders, dose ladders
+    var dayLog: [String: DayLog] = Mock.demoLog(days: 40)
+    var irritations: [IrritationReport] = []
+    var checkIns: [StageCheckIn] = []
+    var reminders = ReminderSettings()
+    var lastActiveAt: Date = .now
+    var lastOpenedDay = DayKey.key()
+    var perfectWeeks: [String] = []
+    var pointsAwarded: Set<String> = []
+    var sharesProgress = true
+    var disliked: Set<String> = []
+    var ladders: [ActiveFamily: ActiveProgress] = Mock.demoLadders
+    /// When each product in use was opened, for the reorder estimate.
+    var supplyStart: [String: Date] = Mock.demoSupplyStart
+    /// Products in the package that is on its way; they start counting when it arrives.
+    var pendingPackage: Set<String> = []
+    /// Set once when points expired after a long break, shown on Home.
+    var expiredPoints: Int?
+    /// A moment to celebrate on Home (a perfect week).
+    var celebratePerfectWeek = false
+
     @ObservationIgnored let locationService = LocationService()
 
     init() {
@@ -57,6 +78,20 @@ final class AppModel {
         hasScanned = s.hasScanned
         quizIndex = s.quizIndex
         quiz.restore(s.quiz)
+        dayLog = s.dayLog ?? dayLog
+        irritations = s.irritations ?? []
+        checkIns = s.checkIns ?? []
+        reminders = s.reminders ?? ReminderSettings()
+        lastActiveAt = s.lastActiveAt ?? .now
+        lastOpenedDay = s.lastOpenedDay ?? DayKey.key()
+        perfectWeeks = s.perfectWeeks ?? []
+        pointsAwarded = s.pointsAwarded ?? []
+        sharesProgress = s.sharesProgress ?? true
+        disliked = s.disliked ?? []
+        ladders = s.ladders ?? ladders
+        supplyStart = s.supplyStart ?? supplyStart
+        pendingPackage = s.pendingPackage ?? []
+        rollover()
     }
 
     // MARK: Saving
@@ -66,7 +101,11 @@ final class AppModel {
             stages: stages, currentStageIndex: currentStageIndex, dayInStage: dayInStage,
             packageState: packageState, packageArrivedOn: packageArrivedOn, purchasedAt: purchasedAt,
             morning: morning, evening: evening, doneSteps: doneSteps, points: points, cart: cart,
-            hasConsented: hasConsented, hasScanned: hasScanned, quizIndex: quizIndex, quiz: quiz.snapshot))
+            hasConsented: hasConsented, hasScanned: hasScanned, quizIndex: quizIndex, quiz: quiz.snapshot,
+            dayLog: dayLog, irritations: irritations, checkIns: checkIns, reminders: reminders,
+            lastActiveAt: lastActiveAt, lastOpenedDay: lastOpenedDay, perfectWeeks: perfectWeeks,
+            pointsAwarded: pointsAwarded, sharesProgress: sharesProgress, disliked: disliked, ladders: ladders,
+            supplyStart: supplyStart, pendingPackage: pendingPackage))
     }
 
     /// Back to the demo data, for testing from scratch.
@@ -87,6 +126,18 @@ final class AppModel {
         hasScanned = false
         quizIndex = 0
         quiz = QuizAnswers()
+        dayLog = Mock.demoLog(days: 40)
+        irritations = []
+        checkIns = []
+        lastActiveAt = .now
+        lastOpenedDay = DayKey.key()
+        perfectWeeks = []
+        pointsAwarded = []
+        disliked = []
+        ladders = Mock.demoLadders
+        supplyStart = Mock.demoSupplyStart
+        pendingPackage = []
+        expiredPoints = nil
         selectedTab = .home
     }
 
@@ -119,8 +170,239 @@ final class AppModel {
     // MARK: Actions
 
     func toggleStep(_ step: RoutineStep) {
+        rollover()
         if doneSteps.contains(step.id) { doneSteps.remove(step.id) } else { doneSteps.insert(step.id) }
+        updateTodayLog()
+        markActive()
         save()
+    }
+
+    // MARK: Days, streaks and points
+
+    /// A new day: the stage day counter moves on and today's ticks start empty. Long breaks expire points.
+    func rollover(now: Date = .now) {
+        let today = DayKey.key(now)
+        if today != lastOpenedDay {
+            let elapsed = max(0, DayKey.daysBetween(DayKey.date(lastOpenedDay) ?? now, now))
+            if packageState == .active { dayInStage += elapsed }
+            doneSteps = []
+            lastOpenedDay = today
+        }
+        if points > 0 && DayKey.daysBetween(lastActiveAt, now) >= Rewards.pointsExpireAfterDays {
+            expiredPoints = points
+            points = 0
+        }
+        save()
+    }
+
+    private func markActive() {
+        lastActiveAt = .now
+        ReminderScheduler.schedulePointsWarning(points: points, lastActive: lastActiveAt)
+        if let first = nextToRunOut { ReminderScheduler.scheduleReorder(first) }
+    }
+
+    // MARK: Reorder
+
+    /// How much is left of a product in today's routine, at the person's real pace.
+    func supply(for p: Product) -> Supply? {
+        guard let volume = Supply.volume(p) else { return nil }
+        let inMorning = morning.contains { $0.product.id == p.id }
+        let inEvening = evening.contains { $0.product.id == p.id }
+        guard inMorning || inEvening else { return nil }
+        let level = ActiveFamily.of(p).map { ladders[$0.family]?.level ?? 1 }
+        let perWeek = Supply.usesPerWeek(p, inMorning: inMorning, inEvening: inEvening, level: level)
+        let start = supplyStart[p.id] ?? Calendar.current.date(byAdding: .day, value: -max(0, dayInStage - 1), to: .now) ?? .now
+        let days = max(0, DayKey.daysBetween(start, .now))
+
+        // Uses so far follow the days the routine was really done.
+        var done = 0.0
+        for d in 0..<min(days, 365) {
+            guard let log = dayLog[DayKey.key(daysBefore: d + 1)] else { continue }
+            done += inMorning && inEvening ? log.share : (inMorning ? (log.morning ? 1 : 0) : (log.evening ? 1 : 0))
+        }
+        let pace = days > 0 ? max(0.5, done / Double(days)) : 1
+        let perDay = perWeek / 7 * Supply.perUse(p) * pace
+        let used = perDay * Double(days)
+        let remaining = max(0, volume - used)
+        return Supply(product: p, daysLeft: Int(remaining / max(perDay, 0.01)), percentLeft: remaining / volume)
+    }
+
+    /// Products running low, soonest first. Nothing counts while a package is on its way.
+    var reorderList: [Supply] {
+        guard packageState == .active else { return [] }
+        var seen = Set<String>()
+        return (morning + evening).map(\.product).filter { seen.insert($0.id).inserted }
+            .compactMap { supply(for: $0) }.filter(\.shouldReorder).sorted { $0.daysLeft < $1.daysLeft }
+    }
+
+    var nextToRunOut: Supply? {
+        guard packageState == .active else { return nil }
+        var seen = Set<String>()
+        return (morning + evening).map(\.product).filter { seen.insert($0.id).inserted }
+            .compactMap { supply(for: $0) }.min { $0.daysLeft < $1.daysLeft }
+    }
+
+    private func updateTodayLog() {
+        let key = DayKey.key()
+        var log = dayLog[key] ?? DayLog()
+        log.morning = !morning.isEmpty && morning.allSatisfy { doneSteps.contains($0.id) }
+        log.evening = !evening.isEmpty && evening.allSatisfy { doneSteps.contains($0.id) }
+        dayLog[key] = log
+        // Points once per routine per day, so unticking and ticking again earns nothing.
+        for (done, part) in [(log.morning, "am"), (log.evening, "pm")] where done {
+            if pointsAwarded.insert("\(key)-\(part)").inserted { points += Rewards.pointsPerRoutine }
+        }
+        if log.isFull { checkPerfectWeek() }
+    }
+
+    private func checkPerfectWeek() {
+        let week = (0..<7).map { DayKey.key(daysBefore: $0) }
+        guard week.allSatisfy({ dayLog[$0]?.isFull == true }) else { return }
+        if let last = perfectWeeks.last, let date = DayKey.date(last), DayKey.daysBetween(date, .now) < 7 { return }
+        perfectWeeks.append(DayKey.key())
+        points += Rewards.pointsPerfectWeek
+        celebratePerfectWeek = true
+    }
+
+    /// Days in a row with at least one routine done. Today counts once something is ticked.
+    var streak: Int {
+        var day = dayLog[DayKey.key()]?.isAny == true ? 0 : 1
+        var count = 0
+        while dayLog[DayKey.key(daysBefore: day)]?.isAny == true {
+            count += 1
+            day += 1
+        }
+        return count
+    }
+
+    /// The last seven days, oldest first.
+    var lastWeek: [WeekDay] {
+        (0..<7).reversed().map { d in
+            let key = DayKey.key(daysBefore: d)
+            return WeekDay(key: key, log: dayLog[key])
+        }
+    }
+
+    var daysSinceActive: Int { DayKey.daysBetween(lastActiveAt, .now) }
+
+    // MARK: Readiness for the next stage
+
+    var readiness: Readiness {
+        let past = max(0, dayInStage - 1)
+        var shares = (1...max(1, past)).prefix(past).map { dayLog[DayKey.key(daysBefore: $0)]?.share ?? 0 }
+        if let today = dayLog[DayKey.key()], today.isAny { shares.append(today.share) }
+        let adherence = shares.isEmpty ? 1 : shares.reduce(0, +) / Double(shares.count)
+        let stageStart = Calendar.current.date(byAdding: .day, value: -past, to: Calendar.current.startOfDay(for: .now)) ?? .now
+        let strong = irritations.filter { $0.level >= 2 && $0.date >= stageStart }.last
+        return Readiness(dayInStage: dayInStage, plannedDays: currentStage.plannedDays, adherence: adherence,
+                         daysSinceStrongReaction: strong.map { DayKey.daysBetween($0.date, .now) })
+    }
+
+    func extendStage(days: Int = 7) {
+        stages[currentStageIndex].extraDays = (stages[currentStageIndex].extraDays ?? 0) + days
+        save()
+    }
+
+    func reportIrritation(level: Int) {
+        irritations.append(IrritationReport(date: .now, level: level))
+        // A strong reaction steps every active down a level; a moderate one restarts the calm weeks.
+        for family in Array(ladders.keys) {
+            if level >= 2 {
+                ladders[family]?.record(ToleranceCheck(date: .now, redness: 2, peeling: 0, stinging: 0))
+            } else if level == 1 {
+                ladders[family]?.calmWeeks = 0
+            }
+        }
+        markActive()
+        save()
+    }
+
+    func recordCheckIn(_ checkIn: StageCheckIn) {
+        checkIns.removeAll { $0.stageID == checkIn.stageID }
+        checkIns.append(checkIn)
+        save()
+    }
+
+    var currentCheckIn: StageCheckIn? { checkIns.first { $0.stageID == currentStage.id } }
+
+    // MARK: Dose ladders
+
+    /// The laddered actives in today's routine, with where the person is on each.
+    var activeLadders: [LadderItem] {
+        var seen = Set<ActiveFamily>()
+        return (morning + evening).compactMap { step in
+            guard let found = ActiveFamily.of(step.product), seen.insert(found.family).inserted else { return nil }
+            let cap = max(1, found.family.cap(quiz))
+            let progress = ladders[found.family] ?? ActiveProgress(level: min(found.level, cap), since: purchasedAt ?? .now)
+            return LadderItem(family: found.family, progress: progress, cap: cap, product: step.product)
+        }
+    }
+
+    /// Starts a ladder for every new active in the routine, and keeps every level within the safe cap.
+    func syncLadders() {
+        for item in activeLadders {
+            var progress = item.progress
+            progress.level = min(progress.level, item.cap)
+            ladders[item.family] = progress
+        }
+        save()
+    }
+
+    func recordTolerance(_ check: ToleranceCheck, for family: ActiveFamily) {
+        var progress = ladders[family] ?? ActiveProgress(level: 1, since: .now)
+        progress.record(check)
+        ladders[family] = progress
+        markActive()
+        save()
+    }
+
+    /// The person chose to go up a level. A stronger product is offered, never shipped on its own.
+    func levelUp(_ family: ActiveFamily) {
+        guard var progress = ladders[family], progress.readyToLevelUp(cap: family.cap(quiz)) else { return }
+        progress.level += 1
+        progress.since = .now
+        progress.calmWeeks = 0
+        ladders[family] = progress
+        save()
+    }
+
+    var ladderLevels: [ActiveFamily: Int] { ladders.mapValues(\.level) }
+
+    // MARK: Benefits
+
+    /// The benefit unlocked by the stage the person is in (it opens when the package arrives).
+    var currentBenefit: RewardKind? {
+        if packageState == .active { return currentStage.reward }
+        return currentStageIndex > 0 ? stages[currentStageIndex - 1].reward : nil
+    }
+
+    func discount(on amount: Int) -> Int {
+        amount * (currentBenefit?.discountPercent ?? 0) / 100
+    }
+
+    // MARK: Reminders
+
+    func enableReminders() async {
+        let allowed = await ReminderScheduler.requestPermission()
+        reminders.asked = true
+        reminders.allowed = allowed
+        ReminderScheduler.schedule(reminders, stageName: currentStage.name)
+        save()
+    }
+
+    func updateReminders(_ settings: ReminderSettings) {
+        reminders = settings
+        ReminderScheduler.schedule(reminders, stageName: currentStage.name)
+        save()
+    }
+
+    // MARK: Building on the previous stage
+
+    /// The next stage's routine, built on what the person uses now: the base stays, the treatment changes.
+    func nextRoutine(avoid: Set<String> = []) -> Recommender.Routine? {
+        guard let next = nextStage else { return nil }
+        return Recommender.routine(for: quiz, focus: next.focus, base: Recommender.base(from: morning + evening),
+                                   avoid: disliked.union(avoid), levels: ladderLevels)
     }
 
     func addToCart(_ product: Product, quantity: Int = 1) {
@@ -138,9 +420,24 @@ final class AppModel {
     }
 
     /// Stage package paid for: the counter does NOT start until the user marks it arrived.
-    func purchaseNextStage() {
+    /// The new routine keeps the products that carry over and adds the new ones.
+    func purchaseNextStage(routine: Recommender.Routine? = nil, paid: Int? = nil, disliked newlyDisliked: Set<String> = []) {
         guard currentStageIndex + 1 < stages.count else { return }
-        stages[currentStageIndex].status = .done(stars: 5)
+        disliked.formUnion(newlyDisliked)
+        if let routine {
+            morning = routine.morning
+            evening = routine.evening
+            pendingPackage = Set(routine.uniqueProducts.filter { !routine.carried.contains($0.id) || routine.isRefill($0) }.map(\.id))
+        }
+        if let paid { stages[currentStageIndex + 1].price = paid }
+        let stars: Int = switch currentCheckIn?.change {
+        case .muchBetter: 5
+        case .better: 4
+        case .same: 3
+        case .worse: 2
+        case nil: 4
+        }
+        stages[currentStageIndex].status = .done(stars: stars)
         currentStageIndex += 1
         stages[currentStageIndex].status = .current
         packageState = .awaitingDelivery
@@ -161,6 +458,9 @@ final class AppModel {
         self.evening = evening
         hasScanned = true
         purchasedAt = .now
+        pendingPackage = Set((morning + evening).map(\.product.id))
+        ladders = [:]
+        syncLadders()
         save()
     }
 
@@ -173,17 +473,27 @@ final class AppModel {
         let f = DateFormatter()
         f.dateFormat = "d.M"
         packageArrivedOn = f.string(from: .now)
+        // New bottles start now; products kept from the last stage keep their own count.
+        for step in morning + evening where pendingPackage.contains(step.product.id) || supplyStart[step.product.id] == nil {
+            supplyStart[step.product.id] = .now
+        }
+        pendingPackage = []
+        syncLadders()
+        ReminderScheduler.schedule(reminders, stageName: currentStage.name)
         save()
     }
 
     /// Demo helper: jump to the last day of the stage to see the completion flow.
     func jumpToStageEnd() {
         dayInStage = currentStage.plannedDays
+        for (key, log) in Mock.demoLog(days: dayInStage - 1) where dayLog[key] == nil { dayLog[key] = log }
+        save()
     }
 
     func checkout() {
-        points += cartTotal
+        points += cartTotal - discount(on: cartTotal)
         cart = []
+        markActive()
         save()
     }
 }

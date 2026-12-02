@@ -125,85 +125,228 @@ struct ShippingView: View {
 
 // MARK: - Stage complete
 
+/// End of a stage. The next stage opens only when the skin is ready; then a short check-in,
+/// the guru's explanation of what changed and why now, and what carries over into the next package.
 struct StageCompleteView: View {
     @Environment(AppModel.self) private var model
+    @State private var change: StageCheckIn.Change?
+    @State private var improvements: Set<String> = []
+    @State private var shareImage: Image?
+
+    private let improvementOptions = ["פחות אדמומיות", "עור זוהר יותר", "פחות פצעונים", "נקבוביות קטנות", "גוון אחיד", "פחות שומני", "פחות יובש"]
 
     var body: some View {
+        let readiness = model.readiness
         ScrollView {
-            VStack(spacing: 14) {
-                ZStack(alignment: .bottomLeading) {
-                    Circle().stroke(Theme.ink, lineWidth: 1.2).frame(width: 118, height: 118)
-                    FaceAvatar(index: 1, size: 100).padding(9)
-                    Image(systemName: "checkmark").font(.dewy(12, .bold)).foregroundStyle(.white)
-                        .frame(width: 28, height: 28).background(Circle().fill(Theme.ink))
-                        .overlay(Circle().stroke(Theme.porcelain, lineWidth: 2))
-                        .offset(x: 6, y: -4)
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(spacing: 8) {
+                    ZStack(alignment: .bottomLeading) {
+                        Circle().stroke(Theme.ink, lineWidth: 1.2).frame(width: 118, height: 118)
+                        FaceAvatar(index: 1, size: 100).padding(9)
+                        Image(systemName: readiness.isReady ? "checkmark" : "hourglass").font(.dewy(12, .bold)).foregroundStyle(.white)
+                            .frame(width: 28, height: 28).background(Circle().fill(readiness.isReady ? Theme.iris : Theme.muted))
+                            .overlay(Circle().stroke(Theme.porcelain, lineWidth: 2))
+                            .offset(x: 6, y: -4)
+                    }
+                    Text("יום \(model.dayInStage) מתוך \(model.currentStage.plannedDays)").captionStyle()
+                    Text(readiness.isReady ? "סיימת את שלב ה\(model.currentStage.name)" : "העור עוד לא מוכן לשלב הבא")
+                        .font(Theme.display(26)).multilineTextAlignment(.center)
                 }
+                .frame(maxWidth: .infinity)
                 .padding(.top, 24)
 
-                Text("\(model.currentStage.plannedDays) מתוך \(model.currentStage.plannedDays) ימים").captionStyle()
-                Text("סיימת את שלב ה\(model.currentStage.name)").font(Theme.display(26))
-                Text("\(model.successes.count + 2) הצלחות סומנו").captionStyle()
-
-                if let next = model.nextStage {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("השלב הבא").captionStyle()
-                        HStack(alignment: .firstTextBaseline) {
-                            Text(next.name).font(.dewy(17, .semibold))
-                            Spacer()
-                            Text("\(next.weeks) שבועות · \(next.plannedDays) ימים").captionStyle()
-                        }
-                        Text(next.goal).font(.dewy(13)).foregroundStyle(Color(hex: 0x5A5550))
-                        HStack(spacing: 6) {
-                            ForEach([Mock.centellaCream, Mock.niacinamide, Mock.plumToner, Mock.spf]) { p in
-                                RoundedRectangle(cornerRadius: 9).fill(p.tint)
-                                    .frame(height: 52)
-                                    .overlay(BottleView(shape: p.shape, color: p.tint, height: 30))
-                            }
-                        }
-                    }
-                    .dewyCard()
-
-                    NavigationLink {
-                        ProductFeedbackView()
-                    } label: {
-                        Text("לחבילת ה\(next.name) · \(shekels(next.price))")
-                    }
-                    .buttonStyle(.dewyPrimary)
-
-                    Button("להמשיך עוד שבוע בשלב הנוכחי") {
-                        model.dayInStage = model.currentStage.plannedDays - 7
-                    }
-                    .buttonStyle(.dewySecondary)
+                if !readiness.isReady {
+                    notReady(readiness)
+                } else if let checkIn = model.currentCheckIn {
+                    ready(readiness, checkIn: checkIn)
                 } else {
-                    Text("סיימת את כל התוכנית. מכאן ממשיכים בשגרת תחזוקה.")
+                    checkInForm
                 }
             }
             .padding(.horizontal, 16)
+            .padding(.bottom, 90)
         }
+    }
+
+    // Not ready: what is missing and why waiting is worth it.
+    private func notReady(_ readiness: Readiness) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            ReadinessRows(readiness: readiness).dewyCard()
+            GuruCard(title: "למה מחכים", text: Guru.notReady(readiness))
+            Button("להמשיך עוד שבוע בשלב הנוכחי") { model.extendStage(days: 7) }
+                .buttonStyle(.dewyPrimary)
+        }
+    }
+
+    // Check-in: how the skin looks now compared with the start of the stage.
+    private var checkInForm: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("איך העור עכשיו, לעומת תחילת השלב?").font(.dewy(16, .semibold))
+            VStack(spacing: 6) {
+                ForEach(StageCheckIn.Change.allCases.reversed(), id: \.self) { option in
+                    let on = change == option
+                    Button { change = option } label: {
+                        Text(option.title)
+                            .font(.dewy(15, on ? .semibold : .regular))
+                            .foregroundStyle(on ? Color.white : Theme.ink)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                            .background(Capsule().fill(on ? Theme.iris : Theme.card))
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            Text("מה השתפר? (לא חובה)").font(.dewy(14, .semibold)).padding(.top, 4)
+            FlowLayout {
+                ForEach(improvementOptions, id: \.self) { option in
+                    ToggleChip(title: option, isOn: Binding(
+                        get: { improvements.contains(option) },
+                        set: { on in if on { improvements.insert(option) } else { improvements.remove(option) } }))
+                }
+            }
+            Button("להמשך") {
+                guard let change else { return }
+                withAnimation {
+                    model.recordCheckIn(StageCheckIn(stageID: model.currentStage.id, change: change,
+                                                     improvements: improvementOptions.filter { improvements.contains($0) }))
+                }
+            }
+            .buttonStyle(.dewyPrimary)
+            .disabled(change == nil)
+        }
+    }
+
+    // Ready: the guru explains, the next package builds on this one.
+    @ViewBuilder
+    private func ready(_ readiness: Readiness, checkIn: StageCheckIn) -> some View {
+        let stage = model.currentStage
+        GuruCard(title: "מה השתנה", text: Guru.whatChanged(stage: stage, checkIn: checkIn, readiness: readiness))
+
+        if let shareImage {
+            ShareLink(item: shareImage, preview: SharePreview("סיימתי את שלב ה\(stage.name)", image: shareImage)) {
+                Label("לשתף את סיום השלב", systemImage: "square.and.arrow.up")
+            }
+            .buttonStyle(.dewySecondary)
+        }
+
+        if let next = model.nextStage, let routine = model.nextRoutine() {
+            if checkIn.change == .worse {
+                GuruCard(title: "ההמלצה שלי", text: "כדאי להאריך את השלב בשבועיים לפני שעוברים לשלב ה\(next.name). חומרים חדשים על עור שעוד לא רגוע יגרו אותו.")
+                Button("להאריך בשבועיים") { model.extendStage(days: 14) }
+                    .buttonStyle(.dewyPrimary)
+            } else {
+                GuruCard(title: "למה עכשיו עוברים לשלב ה\(next.name)", text: Guru.whyNow(next: next, kept: routine.keptProducts.count))
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("השלב הבא · \(next.name)").font(.dewy(17, .semibold))
+                    Spacer()
+                    Text("\(next.weeks) שבועות").captionStyle()
+                }
+                Text(next.goal).font(.dewy(13)).foregroundStyle(Theme.muted)
+                Label("פותח: \(next.reward.title)", systemImage: "gift").font(.dewy(12, .medium)).foregroundStyle(Theme.sageText)
+                if !routine.keptProducts.isEmpty {
+                    Text("ממשיכים איתך").font(.dewy(12, .semibold)).padding(.top, 4)
+                    productRow(routine.keptProducts)
+                }
+                Text("חדש בשלב").font(.dewy(12, .semibold)).padding(.top, 4)
+                productRow(routine.newProducts)
+            }
+            .dewyCard()
+
+            if checkIn.change == .worse {
+                NavigationLink("לעבור בכל זאת לשלב ה\(next.name)") { ProductFeedbackView() }
+                    .buttonStyle(.dewySecondary)
+            } else {
+                NavigationLink("לחבילת ה\(next.name)") { ProductFeedbackView() }
+                    .buttonStyle(.dewyPrimary)
+            }
+
+            Button("להמשיך עוד שבוע בשלב הנוכחי") { model.extendStage(days: 7) }
+                .buttonStyle(.dewySecondary)
+        } else {
+            GuruCard(title: "סיימת את התוכנית", text: "מכאן ממשיכים בשגרת תחזוקה קצרה. סריקה חוזרת כל שלושה חודשים תגיד אם צריך שלב נוסף.")
+        }
+        Color.clear.frame(height: 1).onAppear { renderShareImage(readiness) }
+    }
+
+    private func productRow(_ products: [Product]) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(products) { p in
+                    VStack(spacing: 3) {
+                        ProductTile(product: p, size: 56, corner: 12)
+                        Text(p.category).font(.dewy(10)).foregroundStyle(Theme.muted)
+                    }
+                }
+            }
+        }
+    }
+
+    @MainActor
+    private func renderShareImage(_ readiness: Readiness) {
+        guard shareImage == nil else { return }
+        let card = StageShareCard(stage: model.currentStage, days: model.dayInStage, adherence: readiness.adherencePercent,
+                                  stageNumber: model.currentStage.id, stageCount: model.stages.count)
+        let renderer = ImageRenderer(content: card)
+        renderer.scale = 3
+        if let ui = renderer.uiImage { shareImage = Image(uiImage: ui) }
     }
 }
 
 // MARK: - Feedback on carried-over products
 
+/// Before the next package: the products that carry over, liked or swapped, and what is new.
 struct ProductFeedbackView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @State private var liked: [String: Bool] = [Mock.centellaCream.id: true, Mock.plumToner.id: false]
-    @State private var swapped: Set<String> = []
-    @State private var reasons: Set<String> = ["דביק מדי"]
-
-    private let carried = [Mock.centellaCream, Mock.plumToner]
+    @State private var disliked: Set<String> = []
+    @State private var reasons: Set<String> = []
 
     var body: some View {
+        let base = model.nextRoutine()
+        let routine = model.nextRoutine(avoid: disliked)
+        let price = routine?.packagePrice ?? 0
+        let discount = model.discount(on: price)
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                Text("איך היו המוצרים שממשיכים איתך?").font(Theme.display(22))
-                Text("\(carried.count) מוצרים מהשלב הנוכחי נמצאים גם בחבילה הבאה.").captionStyle()
+                Text("השלב הבא נבנה על הנוכחי").font(Theme.display(22))
+                Text("מוצרי הבסיס ממשיכים איתך ומתחלף רק מה שצריך. ספרי לנו מה עבד.").captionStyle()
 
-                ForEach(carried) { product in
-                    card(for: product)
+                if let base {
+                    ForEach(base.keptProducts) { product in
+                        card(for: product, base: base, routine: routine)
+                    }
                 }
+
+                if let routine, !routine.newProducts.isEmpty {
+                    Text("חדש בחבילה").font(.dewy(15, .semibold)).padding(.top, 6)
+                    ForEach(routine.newProducts) { p in
+                        HStack(spacing: 10) {
+                            ProductTile(product: p, size: 40)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(p.brand).captionStyle()
+                                Text(p.name).font(.dewy(13, .semibold)).lineLimit(1)
+                            }
+                            Spacer()
+                            Text(shekels(p.price)).font(.dewy(13)).monospacedDigit()
+                        }
+                    }
+                    .dewyCard(padding: 10)
+                }
+
+                VStack(spacing: 6) {
+                    row("מוצרים חדשים ומילוי SPF", shekels(price))
+                    if discount > 0, let benefit = model.currentBenefit {
+                        row("הטבת השלב (\(benefit.title))", "−\(shekels(discount))").foregroundStyle(Theme.sageText)
+                    }
+                    Divider()
+                    row("לתשלום", shekels(price - discount)).fontWeight(.semibold)
+                }
+                .font(.dewy(14))
+                .dewyCard()
 
                 Label("כל תשובה מדייקת את ההמלצות הבאות שלך.", systemImage: "sparkles")
                     .font(.dewy(12))
@@ -215,8 +358,8 @@ struct ProductFeedbackView: View {
                 Text("הניתוח וההמלצות הם הכוונה קוסמטית בלבד ואינם ייעוץ רפואי.")
                     .font(.dewy(11)).foregroundStyle(Theme.muted)
 
-                Button("רכישת החבילה · \(shekels(model.nextStage?.price ?? 0))") {
-                    model.purchaseNextStage()
+                Button("רכישת החבילה · \(shekels(price - discount))") {
+                    model.purchaseNextStage(routine: routine, paid: price - discount, disliked: disliked)
                     dismiss()
                 }
                 .buttonStyle(.dewyPrimary)
@@ -231,27 +374,36 @@ struct ProductFeedbackView: View {
         .toolbar(.visible, for: .navigationBar)
     }
 
-    private func card(for product: Product) -> some View {
-        let isLiked = liked[product.id] ?? true
+    private func row(_ title: String, _ value: String) -> some View {
+        HStack { Text(title); Spacer(); Text(value).monospacedDigit() }
+    }
+
+    private func card(for product: Product, base: Recommender.Routine, routine: Recommender.Routine?) -> some View {
+        let isLiked = !disliked.contains(product.id)
+        let slot = base.bySlot.first { $0.value.id == product.id }?.key
+        let replacement = slot.flatMap { routine?.bySlot[$0] }.flatMap { $0.id == product.id ? nil : $0 }
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                ProductTile(product: swapped.contains(product.id) ? Mock.riceToner : product, size: 44)
+                ProductTile(product: product, size: 44)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(swapped.contains(product.id) ? Mock.riceToner.brand : product.brand).captionStyle()
-                    Text(swapped.contains(product.id) ? Mock.riceToner.name : product.name).font(.dewy(14, .semibold))
+                    Text(product.brand).captionStyle()
+                    Text(product.name).font(.dewy(14, .semibold)).lineLimit(2)
                 }
+                Spacer(minLength: 0)
+                if base.isRefill(product) { Text("מילוי חדש").font(.dewy(11)).foregroundStyle(Theme.sageText) }
             }
             HStack(spacing: 6) {
-                Button { liked[product.id] = true } label: {
+                Button { disliked.remove(product.id) } label: {
                     Chip(title: "אהבתי", kind: isLiked ? .selected : .plain).frame(maxWidth: .infinity)
                 }
-                Button { liked[product.id] = false } label: {
+                Button { disliked.insert(product.id) } label: {
                     Chip(title: "לא התחברתי", kind: isLiked ? .plain : .selected).frame(maxWidth: .infinity)
                 }
             }
             .buttonStyle(.plain)
             if isLiked {
-                Text("ממשיך בחבילה הבאה").font(.dewy(11)).foregroundStyle(Theme.muted)
+                Text(base.isRefill(product) ? "ממשיך, עם בקבוק חדש בחבילה" : "ממשיך איתך, כבר יש לך אותו בבית")
+                    .font(.dewy(11)).foregroundStyle(Theme.muted)
             } else {
                 Divider()
                 FlowLayout {
@@ -261,22 +413,20 @@ struct ProductFeedbackView: View {
                             set: { on in if on { reasons.insert(r) } else { reasons.remove(r) } }))
                     }
                 }
-                if !swapped.contains(product.id) {
-                    HStack {
+                if let replacement {
+                    HStack(spacing: 8) {
+                        ProductTile(product: replacement, size: 32, corner: 7)
                         VStack(alignment: .leading, spacing: 1) {
                             Text("נחליף ב־").font(.dewy(11)).foregroundStyle(Theme.muted)
-                            Text("\(Mock.riceToner.name) · \(Mock.riceToner.brand)").font(.dewy(12.5, .semibold))
+                            Text("\(replacement.name) · \(replacement.brand)").font(.dewy(12.5, .semibold)).lineLimit(2)
                         }
                         Spacer()
-                        Button("החלפה") { swapped.insert(product.id) }
-                            .font(.dewy(13)).foregroundStyle(.white)
-                            .padding(.horizontal, 12).padding(.vertical, 6)
-                            .background(Capsule().fill(Theme.ink))
+                        Text(shekels(replacement.price)).font(.dewy(12)).monospacedDigit()
                     }
                     .padding(8)
                     .background(RoundedRectangle(cornerRadius: 9).fill(Theme.warm))
                 } else {
-                    Label("הוחלף", systemImage: "checkmark").font(.dewy(12)).foregroundStyle(Theme.sageDeep)
+                    Text("נוריד אותו מהשגרה בשלב הבא.").font(.dewy(12)).foregroundStyle(Theme.muted)
                 }
             }
         }
@@ -320,8 +470,13 @@ struct StageStartView: View {
                 .dewyCard()
                 .padding(.top, 14)
 
+                GuruCard(title: "מה עושים בשלב הזה",
+                         text: model.currentStageIndex == 0
+                            ? model.currentStage.goal + " זה הבסיס שכל השלבים הבאים נשענים עליו."
+                            : model.currentStage.goal + " " + Guru.whyNow(next: model.currentStage, kept: 0))
+
                 if let next = model.nextStage {
-                    Label("בשלב הבא, \(next.name), מחכה לך \(next.reward.title)", systemImage: "gift")
+                    Label("בשלב הבא, \(next.name), ההטבה גדלה: \(next.reward.title)", systemImage: "gift")
                         .font(.dewy(12))
                         .foregroundStyle(Theme.sageText)
                         .padding(10)

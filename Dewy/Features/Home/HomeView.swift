@@ -7,11 +7,21 @@ struct HomeView: View {
     @State private var selectedStage: Stage?
 
     var body: some View {
+        @Bindable var model = model
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     header
+                    if let expired = model.expiredPoints {
+                        InfoNote(title: "\(expired.formatted()) נקודות פגו",
+                                 text: "עברו יותר מ־\(Rewards.pointsExpireAfterDays) ימים בלי פעילות. מהיום כל שגרה צוברת מחדש.")
+                            .onTapGesture { model.expiredPoints = nil }
+                    }
                     todayCard
+                    ReorderCard()
+                    ReminderPromptCard()
+                    if model.packageState == .active { NextStageGateCard() }
+                    ActiveLaddersCard()
                     StageMapView(stages: model.stages, currentWeek: model.dayInStage / 7 + 1) { stage in
                         selectedStage = stage
                     }
@@ -33,6 +43,8 @@ struct HomeView: View {
             .navigationDestination(for: Person.self) { person in
                 PublicProfileView(person: person)
             }
+            .navigationDestination(for: String.self) { _ in RewardsView() }
+            .sheet(isPresented: $model.celebratePerfectWeek) { PerfectWeekSheet().presentationDetents([.medium]) }
             .sheet(isPresented: $showSuccess) { SuccessSheet() }
             .sheet(isPresented: $showIrritation) { IrritationSheet() }
             .sheet(item: $selectedStage) { stage in
@@ -52,16 +64,20 @@ struct HomeView: View {
                     .foregroundStyle(Theme.muted)
             }
             Spacer()
-            VStack(spacing: 0) {
-                Text(model.points, format: .number)
-                    .font(.dewy(15, .medium))
-                    .monospacedDigit()
-                Text("נקודות").font(.dewy(10)).opacity(0.75)
+            StreakBadge(days: model.streak)
+            NavigationLink(value: "rewards") {
+                VStack(spacing: 0) {
+                    Text(model.points, format: .number)
+                        .font(.dewy(15, .medium))
+                        .monospacedDigit()
+                    Text("נקודות").font(.dewy(10)).opacity(0.75)
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(Capsule().fill(LinearGradient(colors: [Theme.aurora[0], Theme.aurora[2]], startPoint: .leading, endPoint: .trailing)))
             }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 7)
-            .background(Capsule().fill(LinearGradient(colors: [Theme.aurora[0], Theme.aurora[2]], startPoint: .leading, endPoint: .trailing)))
+            .buttonStyle(.plain)
         }
         .padding(.top, 8)
         .riseIn()
@@ -81,6 +97,7 @@ struct HomeView: View {
         Button {
             model.selectedTab = .routine
         } label: {
+            VStack(spacing: 12) {
             HStack(spacing: 12) {
                 ProgressRing(progress: Double(model.dayInStage) / Double(model.currentStage.plannedDays))
                     .frame(width: 46, height: 46)
@@ -93,6 +110,8 @@ struct HomeView: View {
                 }
                 Spacer()
                 Image(systemName: "chevron.forward").font(.dewy(12)).foregroundStyle(Theme.faint)
+            }
+            WeekStrip(days: model.lastWeek)
             }
             .foregroundStyle(Theme.ink)
             .dewyCard()
@@ -147,6 +166,7 @@ struct ProgressRing: View {
 }
 
 struct StageDetailSheet: View {
+    @Environment(AppModel.self) private var model
     let stage: Stage
 
     var body: some View {
@@ -166,6 +186,8 @@ struct StageDetailSheet: View {
             case .locked:
                 Text("ייפתח אחרי סיום השלב הקודם, עם 80% התמדה ובלי גירוי חזק ב־14 הימים האחרונים.")
                     .captionStyle()
+                let previous = model.stages.first { $0.id == stage.id - 1 }
+                GuruCard(title: "למה דווקא בסדר הזה?", text: Guru.whyOrder(stage, after: previous))
             }
             Spacer()
         }
@@ -176,6 +198,7 @@ struct StageDetailSheet: View {
 }
 
 struct IrritationSheet: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var level = 0
 
@@ -191,9 +214,11 @@ struct IrritationSheet: View {
                 .pickerStyle(.segmented)
                 Group {
                     if level < 2 {
-                        Text("נשהה את החומר הפעיל החדש ביותר (סרום ויטמין C) ל־3 עד 7 ימים. בינתיים: ניקוי עדין, קרם לחות סנטלה ו־SPF. אחר כך נחזור בהדרגה.")
+                        Text(level == 0
+                             ? "נמשיך באותה רמה ונבדוק שוב בעוד שבוע. אם זה מחמיר, עדכני כאן."
+                             : "נשהה את החומר הפעיל החדש ביותר ל־3 עד 7 ימים, ונספור מחדש את השבועות הרגועים לפני עלייה ברמה. בינתיים: ניקוי עדין, קרם לחות ו־SPF.")
                     } else {
-                        Text("אם יש נפיחות, פריחה, או שהתגובה נמשכת יותר משבוע: הפסיקי את השימוש ופני לרופא/ת עור.")
+                        Text("ירדנו רמה אחת בכל החומרים הפעילים, והשלב הבא ייפתח רק אחרי שבועיים רגועים. אם יש נפיחות, פריחה, או שהתגובה נמשכת יותר משבוע: הפסיקי את השימוש ופני לרופא/ת עור.")
                             .foregroundStyle(Theme.rose)
                     }
                 }
@@ -201,7 +226,11 @@ struct IrritationSheet: View {
                 .padding(12)
                 .background(RoundedRectangle(cornerRadius: 12).fill(level < 2 ? Theme.sage : Theme.warm))
                 Spacer()
-                Button("שמירה") { dismiss() }.buttonStyle(.dewyPrimary)
+                Button("שמירה") {
+                    model.reportIrritation(level: level)
+                    dismiss()
+                }
+                .buttonStyle(.dewyPrimary)
             }
             .padding(20)
             .background(Theme.porcelain)

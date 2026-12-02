@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct DewyApp: App {
     @State private var model = AppModel()
+    @Environment(\.scenePhase) private var scenePhase
 
     init() {
         DewyFonts.register()
@@ -34,6 +35,10 @@ struct DewyApp: App {
                 .preferredColorScheme(.light)
                 .tint(Theme.iris)
                 .font(.dewy(16))
+                // A new day moves the stage counter and clears today's ticks.
+                .onChange(of: scenePhase) { _, phase in
+                    if phase == .active { model.rollover() }
+                }
         }
     }
 }
@@ -46,14 +51,12 @@ struct RootView: View {
         ZStack {
             MainTabView()
             if showSplash {
-                SplashView()
-                    .transition(.opacity)
-                    .zIndex(1)
+                SplashView {
+                    withAnimation(.easeOut(duration: 0.4)) { showSplash = false }
+                }
+                .transition(.opacity)
+                .zIndex(1)
             }
-        }
-        .task {
-            try? await Task.sleep(for: .seconds(1.4))
-            withAnimation(.easeOut(duration: 0.4)) { showSplash = false }
         }
     }
 }
@@ -89,6 +92,8 @@ struct MainTabView: View {
 }
 
 struct SplashView: View {
+    /// Called once the wordmark has been written and held for a moment.
+    var onFinished: () -> Void = {}
     @State private var shown = false
     @State private var written: CGFloat = 0
 
@@ -108,9 +113,13 @@ struct SplashView: View {
             }
             .opacity(shown ? 1 : 0)
         }
-        .onAppear {
+        .task {
+            // Starts timing only once the splash is on screen, so a slow first launch doesn't eat it.
+            await Task.yield()
             withAnimation(.spring(response: 0.6, dampingFraction: 0.85)) { shown = true }
             withAnimation(.easeInOut(duration: 1.1).delay(0.15)) { written = 1 }
+            try? await Task.sleep(for: .seconds(2.0))
+            onFinished()
         }
     }
 }
@@ -130,9 +139,10 @@ struct DewyWordmark: View {
             .frame(height: size * 1.4)
             .foregroundStyle(color)
             .mask {
-                GeometryReader { g in
-                    Rectangle().frame(width: g.size.width * written)
-                }
+                // Slightly larger than the image so the tail of the "y" is never cut.
+                Rectangle()
+                    .padding(-6)
+                    .scaleEffect(x: written, y: 1, anchor: .leading)
             }
             .environment(\.layoutDirection, .leftToRight)
             .accessibilityLabel("Dewy")

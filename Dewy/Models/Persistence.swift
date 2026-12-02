@@ -19,6 +19,20 @@ struct SavedState: Codable {
     var hasScanned: Bool
     var quizIndex: Int
     var quiz: QuizSnapshot
+    // Added with the journey features; optional so older saves still load.
+    var dayLog: [String: DayLog]?
+    var irritations: [IrritationReport]?
+    var checkIns: [StageCheckIn]?
+    var reminders: ReminderSettings?
+    var lastActiveAt: Date?
+    var lastOpenedDay: String?
+    var perfectWeeks: [String]?
+    var pointsAwarded: Set<String>?
+    var sharesProgress: Bool?
+    var disliked: Set<String>?
+    var ladders: [ActiveFamily: ActiveProgress]?
+    var supplyStart: [String: Date]?
+    var pendingPackage: Set<String>?
 }
 
 struct QuizSnapshot: Codable {

@@ -12,7 +12,7 @@ struct MyRoutineView: View {
             Group {
                 if model.packageState == .awaitingDelivery {
                     ShippingView { showStageStart = true }
-                } else if model.dayInStage >= model.currentStage.plannedDays {
+                } else if model.dayInStage >= model.currentStage.plannedDays && model.readiness.isReady {
                     StageCompleteView()
                 } else {
                     routine
@@ -71,9 +71,18 @@ struct MyRoutineView: View {
                     }
                 }
 
+                ReorderCard()
+
                 successCard
 
-                if model.daysLeft <= 7 {
+                if model.readiness.daysDone && !model.readiness.isReady {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("השלב הבא עוד נעול").font(.dewy(15, .semibold))
+                        ReadinessRows(readiness: model.readiness)
+                        GuruCard(title: "למה מחכים", text: Guru.notReady(model.readiness))
+                    }
+                    .dewyCard()
+                } else if model.daysLeft <= 7 {
                     endingSoonCard
                 }
 
@@ -117,10 +126,15 @@ struct MyRoutineView: View {
                             .font(.dewy(14, .semibold))
                             .strikethrough(done)
                         Text(step.amount).font(.dewy(11)).foregroundStyle(Theme.muted)
-                        if step.needsReorder {
-                            Text("● להזמין שוב").font(.dewy(10.5)).foregroundStyle(Theme.rose)
-                        } else if let left = step.daysLeftNote {
-                            Text(left).font(.dewy(10.5)).foregroundStyle(Theme.muted)
+                        if let found = ActiveFamily.of(step.product) {
+                            let level = model.ladders[found.family]?.level ?? 1
+                            Text("\(found.family.short) · רמה \(level) מתוך \(found.family.levels.count) · \(found.family.level(level).frequency)")
+                                .font(.dewy(10.5)).foregroundStyle(Theme.sageText)
+                        }
+                        if let supply = model.supply(for: step.product) {
+                            Text(supply.shouldReorder ? "● \(supply.note) · להזמין שוב" : supply.note)
+                                .font(.dewy(10.5))
+                                .foregroundStyle(supply.shouldReorder ? Theme.rose : Theme.muted)
                         }
                     }
                     Spacer()

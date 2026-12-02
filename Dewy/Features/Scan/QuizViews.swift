@@ -772,7 +772,7 @@ struct QuizSummaryView: View {
                         .clipShape(Circle())
                     VStack(alignment: .leading, spacing: 2) {
                         Text("פרופיל העור שלך").captionStyle()
-                        Text("עור \(quiz.skinType)").font(Theme.display(26))
+                        Text("עור \(quiz.effectiveSkinType)").font(Theme.display(26))
                     }
                 }
 
@@ -794,7 +794,13 @@ struct QuizSummaryView: View {
                                 .frame(width: 24, height: 24).background(Circle().fill(Theme.ink))
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(group.rawValue).font(.dewy(14, .semibold))
-                                Text(Taxonomy.concern(id)?.title ?? "").captionStyle()
+                                // Every concern marked in this area, most severe first.
+                                let marked = Taxonomy.inGroup(group).filter { (quiz.severity[$0.id] ?? 0) > 0 }
+                                    .sorted { (quiz.severity[$0.id] ?? 0) > (quiz.severity[$1.id] ?? 0) }
+                                Text(marked.isEmpty ? (Taxonomy.concern(id)?.title ?? "")
+                                     : marked.map { "\($0.title) (\(SeverityLevel.titles[quiz.severity[$0.id] ?? 1]))" }.joined(separator: ", "))
+                                    .captionStyle()
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
                             Spacer()
                             SeverityDots(level: quiz.severity[id] ?? 1, active: false)
@@ -851,6 +857,8 @@ struct QuizSummaryView: View {
             }
             .padding(16)
         }
+        // Room for the tab bar, so the main button is visible without scrolling past it.
+        .safeAreaPadding(.bottom, 80)
         .background(Theme.porcelain)
         .onAppear { model.save() }
         .navigationTitle("סיכום")

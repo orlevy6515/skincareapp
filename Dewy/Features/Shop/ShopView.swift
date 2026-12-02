@@ -313,12 +313,20 @@ struct CartView: View {
                         }
                         Section {
                             HStack { Text("נקודות זמינות"); Spacer(); Text(model.points, format: .number) }
-                            HStack { Text("סה״כ").bold(); Spacer(); Text(shekels(model.cartTotal)).bold().monospacedDigit() }
+                            if let benefit = model.currentBenefit, benefit.discountPercent > 0 {
+                                HStack {
+                                    Text("הטבת השלב שלך · \(benefit.title)")
+                                    Spacer()
+                                    Text("−\(shekels(model.discount(on: model.cartTotal)))").monospacedDigit()
+                                }
+                                .foregroundStyle(Theme.sageText)
+                            }
+                            HStack { Text("סה״כ").bold(); Spacer(); Text(shekels(model.cartTotal - model.discount(on: model.cartTotal))).bold().monospacedDigit() }
                         }
                     }
                     .scrollContentBackground(.hidden)
                     .safeAreaInset(edge: .bottom) {
-                        Button("לתשלום · \(shekels(model.cartTotal))") { showCheckout = true }
+                        Button("לתשלום · \(shekels(model.cartTotal - model.discount(on: model.cartTotal)))") { showCheckout = true }
                             .buttonStyle(.dewyPrimary)
                             .padding(16)
                     }
@@ -331,8 +339,9 @@ struct CartView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("סגירה") { dismiss() } }
             }
             .sheet(isPresented: $showCheckout) {
-                CheckoutSheet(title: "הזמנה מהחנות", total: model.cartTotal) {
+                CheckoutSheet(title: "הזמנה מהחנות", total: model.cartTotal - model.discount(on: model.cartTotal)) {
                     model.cart = []
+                    model.save()
                     dismiss()
                 }
                 .presentationDetents([.medium])

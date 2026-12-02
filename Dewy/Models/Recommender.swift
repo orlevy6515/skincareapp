@@ -9,12 +9,22 @@ enum Recommender {
         var evening: [RoutineStep]
         /// Set when even the cheapest safe routine costs more than the budget.
         var minimumOverBudget: Int? = nil
+        /// The product in each slot, handed to the next stage so it builds on this one.
+        var bySlot: [String: Product] = [:]
+        /// Products the person already has from the previous stage and keeps using.
+        var carried: Set<String> = []
 
         var uniqueProducts: [Product] {
             var seen = Set<String>()
             return (morning + evening).map(\.product).filter { seen.insert($0.id).inserted }
         }
         var total: Int { uniqueProducts.reduce(0) { $0 + $1.price } }
+        var keptProducts: [Product] { uniqueProducts.filter { carried.contains($0.id) } }
+        var newProducts: [Product] { uniqueProducts.filter { !carried.contains($0.id) } }
+        /// Sunscreen runs out first, so a kept sunscreen is refilled in every package.
+        func isRefill(_ p: Product) -> Bool { carried.contains(p.id) && p.id == bySlot["spf"]?.id }
+        /// What the stage package costs: the new products plus refills.
+        var packagePrice: Int { uniqueProducts.filter { !carried.contains($0.id) || isRefill($0) }.reduce(0) { $0 + $1.price } }
     }
 
     // MARK: - Profile
@@ -173,9 +183,35 @@ enum Recommender {
 
     private static let order = ["oil", "cleanser", "toner", "essence", "hero", "serum2", "eye", "cream", "spf", "mask"]
 
-    static func routine(for q: QuizAnswers, focus: ConcernGroup? = nil) -> Routine {
+    /// Maps the steps of a routine the person already has back to slot keys, so the next stage can build on it.
+    static func base(from steps: [RoutineStep]) -> [String: Product] {
+        let byTitle = ["ניקוי שמן": "oil", "ניקוי": "cleanser", "טונר": "toner", "אסנס": "essence", "טיפול": "hero",
+                       "סרום": "serum2", "עיניים": "eye", "קרם": "cream", "SPF": "spf", "מסכה": "mask"]
+        var out: [String: Product] = [:]
+        for step in steps {
+            let prefix = String(step.id.split(separator: "-").first ?? "")
+            let key = order.contains(prefix) ? prefix : (byTitle[step.slot] ?? "")
+            if !key.isEmpty && out[key] == nil { out[key] = step.product }
+        }
+        return out
+    }
+
+    /// The routine for one stage. With `base` (the previous stage's products by slot), every product that is
+    /// still safe and still fits is kept, so a stage builds on the one before it: the base stays and only the
+    /// treatment changes. The previous treatment can stay on as the supporting serum. `avoid` holds products
+    /// the person said didn't work for them. `levels` is where the person is on each active's dose ladder
+    /// (level 1 when missing): stronger products wait until the skin has climbed to them.
+    static func routine(for q: QuizAnswers, focus: ConcernGroup? = nil,
+                        base: [String: Product] = [:], avoid: Set<String> = [],
+                        levels: [ActiveFamily: Int] = [:]) -> Routine {
         let pr = profile(q, focus: focus)
-        let safe = Catalog.all.filter { exclusion($0, q, pr) == nil }
+        let caps = Dictionary(uniqueKeysWithValues: ActiveFamily.allCases.map { ($0, $0.cap(q)) })
+        func withinLadder(_ p: Product) -> Bool {
+            guard let found = ActiveFamily.of(p) else { return true }
+            return found.level <= max(1, min(levels[found.family] ?? 1, caps[found.family] ?? 1))
+        }
+        let safe = Catalog.all.filter { exclusion($0, q, pr) == nil && !avoid.contains($0.id) && withinLadder($0) }
+        let keptIDs = Set(base.values.map(\.id))
         let scores = Dictionary(uniqueKeysWithValues: safe.map { ($0.id, score($0, pr)) })
         func ranked(_ cats: [String], _ keep: (Product) -> Bool = { _ in true }) -> [Product] {
             safe.filter { cats.contains($0.category) && keep($0) }
@@ -186,8 +222,15 @@ enum Recommender {
         let full = style == "טקס מלא"
         let minimal = style == "מינימליסטית"
         var slots: [Slot] = []
-        func add(_ key: String, _ title: String, _ pool: [Product], am: Bool, pm: Bool, drop: Int?) {
-            let usablePool = pool.filter { (am && $0.time.fits(.morning)) || (pm && $0.time.fits(.evening)) }
+        func add(_ key: String, _ title: String, _ pool: [Product], am: Bool, pm: Bool, drop: Int?, keep: [Product?] = []) {
+            var usablePool = pool.filter { (am && $0.time.fits(.morning)) || (pm && $0.time.fits(.evening)) }
+            // Keep what the person already uses in this slot, when it is still safe and fits.
+            for candidate in (keep.isEmpty ? [base[key]] : keep) {
+                if let candidate, let i = usablePool.firstIndex(where: { $0.id == candidate.id }) {
+                    usablePool.insert(usablePool.remove(at: i), at: 0)
+                    break
+                }
+            }
             guard let first = usablePool.first else { return }
             slots.append(Slot(key: key, title: title, product: first, pool: usablePool, wantAM: am, wantPM: pm, dropOrder: drop))
         }
@@ -232,7 +275,8 @@ enum Recommender {
                 let pool = ranked(["סרום"]) { p in
                     p.id != hero?.id && !(heroIsRetinoid && (p.isExfoliant || p.isRetinoid)) && !(p.isStrong && (hero?.isStrong ?? false))
                 }
-                add("serum2", "סרום", pool, am: am, pm: pm, drop: 5)
+                // The previous stage's treatment can stay on as support: the skin already knows it.
+                add("serum2", "סרום", pool, am: am, pm: pm, drop: 5, keep: [base["hero"], base["serum2"]])
             }
         }
 
@@ -251,12 +295,15 @@ enum Recommender {
 
         // Budget: first cheaper products with the same purpose, then drop optional steps, then any safe cheaper product.
         let budget = Int(q.budget)
+        // Only what has to be bought counts: kept products are already at home (sunscreen is refilled).
         func total() -> Int {
             var seen = Set<String>()
-            return slots.map(\.product).filter { seen.insert($0.id).inserted }.reduce(0) { $0 + $1.price }
+            return slots.filter { !keptIDs.contains($0.product.id) || $0.key == "spf" }
+                .map(\.product).filter { seen.insert($0.id).inserted }.reduce(0) { $0 + $1.price }
         }
         func swapCheaper(tolerance: Double) {
-            for i in slots.indices.sorted(by: { slots[$0].product.price > slots[$1].product.price }) where total() > budget {
+            for i in slots.indices.sorted(by: { slots[$0].product.price > slots[$1].product.price })
+            where total() > budget && (tolerance > 50 || !keptIDs.contains(slots[i].product.id)) {
                 let current = slots[i].product
                 let floor = (scores[slots[i].pool.first?.id ?? ""] ?? 0) - tolerance
                 if let cheaper = slots[i].pool
@@ -288,7 +335,9 @@ enum Recommender {
             }
         }
         var routine = Routine(morning: steps(.morning), evening: steps(.evening))
-        if routine.total > budget { routine.minimumOverBudget = routine.total - budget }
+        routine.bySlot = Dictionary(slots.map { ($0.key, $0.product) }, uniquingKeysWith: { a, _ in a })
+        routine.carried = Set(routine.uniqueProducts.map(\.id)).intersection(keptIDs)
+        if routine.packagePrice > budget { routine.minimumOverBudget = routine.packagePrice - budget }
         return routine
     }
 
@@ -378,7 +427,10 @@ enum Recommender {
 
 /// The stage plan, built from the person's ranking: one area per stage, in their order.
 enum Program {
-    static func stages(for q: QuizAnswers) -> [Stage] {
+    static func stages(for q: QuizAnswers) -> [Stage] { plan(for: q).map(\.stage) }
+
+    /// Stages with their routines, each built on the one before it.
+    static func plan(for q: QuizAnswers) -> [(stage: Stage, routine: Recommender.Routine)] {
         var focuses: [(ConcernGroup, String?, String?)] = []   // area, custom name, custom goal
         let pr = Recommender.profile(q)
         // Irritated skin first gets calm: actives work badly on a weak barrier.
@@ -388,19 +440,28 @@ enum Program {
         let ranked = q.ranking.isEmpty ? [q.mainConcernGroup] : q.ranking
         for g in ranked where !(g == .redness && focuses.contains(where: { $0.0 == .redness })) { focuses.append((g, nil, nil)) }
 
-        let rewards: [RewardKind] = [.points(100), .discount(10), .gift, .freeShipping, .discount(15), .giftSet]
-        var stages: [Stage] = focuses.enumerated().map { i, f in
+        var plan: [(stage: Stage, routine: Recommender.Routine)] = []
+        var base: [String: Product] = [:]
+        for (i, f) in focuses.enumerated() {
             let level = q.severity[q.goal(for: f.0)] ?? 1
             var weeks = level >= 3 ? 8 : level == 2 ? 6 : 4
             if f.0 == .pigment || f.0 == .aging { weeks = max(weeks, 6) }
             if f.1 != nil { weeks = 4 }
-            return Stage(id: i + 1, name: f.1 ?? name(f.0), weeks: weeks, goal: f.2 ?? goal(f.0),
-                         status: i == 0 ? .current : .locked, reward: rewards[i % rewards.count],
-                         price: Recommender.routine(for: q, focus: f.0).total, focus: f.0)
+            // Preview: about one level up the dose ladder per stage.
+            let levels = Dictionary(uniqueKeysWithValues: ActiveFamily.allCases.map { ($0, 1 + i) })
+            let routine = Recommender.routine(for: q, focus: f.0, base: base, levels: levels)
+            let stage = Stage(id: i + 1, name: f.1 ?? name(f.0), weeks: weeks, goal: f.2 ?? goal(f.0),
+                              status: i == 0 ? .current : .locked, reward: Rewards.forStage(i, of: focuses.count + 1),
+                              price: i == 0 ? routine.total : routine.packagePrice, focus: f.0)
+            plan.append((stage, routine))
+            base = routine.bySlot
         }
-        stages.append(Stage(id: stages.count + 1, name: "תחזוקה", weeks: 4, goal: "שומרים על מה שעובד, עם שגרה קצרה יותר.",
-                            status: .locked, reward: .giftSet, price: Recommender.routine(for: q, focus: ranked.first).total, focus: ranked.first))
-        return stages
+        let topLevels = Dictionary(uniqueKeysWithValues: ActiveFamily.allCases.map { ($0, focuses.count) })
+        let last = Recommender.routine(for: q, focus: ranked.first, base: base, levels: topLevels)
+        plan.append((Stage(id: plan.count + 1, name: "תחזוקה", weeks: 4, goal: "שומרים על מה שעובד, עם שגרה קצרה יותר.",
+                           status: .locked, reward: Rewards.forStage(plan.count, of: plan.count + 1),
+                           price: last.packagePrice, focus: ranked.first), last))
+        return plan
     }
 
     static func name(_ g: ConcernGroup) -> String {
