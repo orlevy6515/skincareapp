@@ -224,7 +224,7 @@ struct StageCompleteView: View {
                         ? "העור השתנה במהלך השלב. כמה שאלות קצרות, ולפיהן נבנה את השלב הבא מחדש."
                         : "הסריקה נשמרה ועדכנה את פרופיל העור. עכשיו כמה שאלות קצרות על מה שהמצלמה לא רואה.")
             if let before = model.previousScan, let after = model.stageScan {
-                SkinScoreCard(before: before, after: after, first: model.scans.first)
+                SkinScoreCard(before: before, after: after, first: model.scans.first, delay: 1.8)
             }
 
             SubTitle("1. איך העור עכשיו, לעומת תחילת השלב?")

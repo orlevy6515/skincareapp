@@ -653,6 +653,8 @@ struct SkinScoreCard: View {
     let after: ScanRecord
     /// The very first scan, for "since you started".
     var first: ScanRecord? = nil
+    /// Seconds before the count-up starts: longer right after the scan, so the camera screen has slid away first.
+    var delay: Double = 0.4
     @State private var shown: Int?
     @State private var celebrate = false
 
@@ -697,10 +699,19 @@ struct SkinScoreCard: View {
         .frame(maxWidth: .infinity)
         .dewyCard()
         .sensoryFeedback(.success, trigger: celebrate) { _, on in on && gain > 0 }
-        .onAppear {
+        .task {
+            // Count up point by point (about a second in all), then pop the badge.
             guard shown == nil else { return }
-            withAnimation(.easeOut(duration: 1.0).delay(0.9)) { shown = after.skinScore }  // after the camera screen has closed
-            withAnimation(.spring(response: 0.4, dampingFraction: 0.6).delay(1.9)) { celebrate = true }
+            shown = before.skinScore
+            try? await Task.sleep(for: .seconds(delay))
+            let distance = after.skinScore - before.skinScore
+            let steps = max(1, abs(distance))
+            let pause = min(0.25, 1.2 / Double(steps))
+            for step in 1...steps {
+                withAnimation(.snappy) { shown = before.skinScore + (distance == 0 ? 0 : distance.signum() * step) }
+                try? await Task.sleep(for: .seconds(pause))
+            }
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.6)) { celebrate = true }
         }
     }
 
