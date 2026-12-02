@@ -189,7 +189,7 @@ struct ActiveLaddersCard: View {
         if !items.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Text("החומרים הפעילים שלך").font(.dewy(15, .semibold))
+                    Text("החומרים הפעילים שלי").font(.dewy(15, .semibold))
                     Spacer()
                     Text("עולים רמה רק כשהעור רגוע").captionStyle()
                 }

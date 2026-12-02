@@ -17,6 +17,10 @@ struct ProfileView: View {
 
                     ReorderCard(title: "מוצרים להזמנה חוזרת", showsWhenEmpty: true)
 
+                    ActiveLaddersCard()
+
+                    if model.packageState == .active { NextStageGateCard() }
+
                     VStack(alignment: .leading, spacing: 8) {
                         Text("ההתקדמות שלי").font(.dewy(15, .semibold))
                         ProgressPhotos(face: Mock.me.face)

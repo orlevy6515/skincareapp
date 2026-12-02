@@ -18,13 +18,14 @@ struct HomeView: View {
                             .onTapGesture { model.expiredPoints = nil }
                     }
                     todayCard
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("המפה שלי").font(.dewy(15, .semibold))
+                        StageMapView(stages: model.stages, currentWeek: model.dayInStage / 7 + 1) { stage in
+                            selectedStage = stage
+                        }
+                    }
                     ReorderCard()
                     ReminderPromptCard()
-                    if model.packageState == .active { NextStageGateCard() }
-                    ActiveLaddersCard()
-                    StageMapView(stages: model.stages, currentWeek: model.dayInStage / 7 + 1) { stage in
-                        selectedStage = stage
-                    }
                     followingStrip
                     Button {
                         showIrritation = true
