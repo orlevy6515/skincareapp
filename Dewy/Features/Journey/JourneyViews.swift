@@ -563,89 +563,75 @@ struct StageShareCard: View {
 
 // MARK: - Skin profile
 
-/// The person's skin profile on the profile page. It follows the scan, the questionnaire and every
-/// re-fit between stages, so it always shows what the next stage will be built from.
+/// The person's skin profile on the profile page, kept short. It follows the scan, every re-fit
+/// questionnaire and the program's progress: what was improved, what is being treated now, what is next.
 struct SkinProfileCard: View {
     @Environment(AppModel.self) private var model
 
     private static let dateFormatter: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "he_IL")
-        f.dateFormat = "d.M.yyyy"
+        f.dateFormat = "d.M"
         return f
     }()
 
+    /// Days done across the whole program, against all planned days.
+    private var programProgress: Double {
+        let total = model.stages.reduce(0) { $0 + $1.plannedDays }
+        let done = model.stages.prefix(model.currentStageIndex).reduce(0) { $0 + $1.plannedDays }
+            + min(model.dayInStage, model.currentStage.plannedDays)
+        return total > 0 ? Double(done) / Double(total) : 0
+    }
+
+    /// Everything marked as improved in the stage check-ins, newest first, without repeats.
+    private var improved: [String] {
+        var seen = Set<String>()
+        return model.checkIns.reversed().flatMap(\.improvements).filter { seen.insert($0).inserted }
+    }
+
     var body: some View {
         let quiz = model.quiz
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Text("פרופיל העור שלי").font(.dewy(15, .semibold))
                 Spacer()
-                if let date = model.profileUpdatedAt {
-                    Text("עודכן \(Self.dateFormatter.string(from: date))\(model.profileUpdatedBy.map { " · \($0)" } ?? "")").captionStyle()
-                } else {
-                    Text("נתוני הדגמה").captionStyle()
-                }
+                Text(model.profileUpdatedAt.map { "עודכן \(Self.dateFormatter.string(from: $0))" } ?? "נתוני הדגמה").captionStyle()
             }
 
-            FlowLayout(spacing: 6) {
+            HStack(spacing: 6) {
                 Chip(title: "עור \(quiz.effectiveSkinType)", kind: .ai)
                 if let sensitivity = quiz.sensitivityText { Chip(title: sensitivity) }
-                Chip(title: quiz.ageBand)
-                Chip(title: quiz.routineStyle)
-                if quiz.fragranceFree { Chip(title: "בלי בישום") }
+                Spacer(minLength: 0)
+                Text("\(Int((programProgress * 100).rounded()))% מהתוכנית").font(.dewy(12, .medium)).foregroundStyle(Theme.sageText)
             }
 
-            if !quiz.ranking.isEmpty || !model.stages.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("על מה עובדים").font(.dewy(13, .semibold))
-                    ForEach(Array(model.stages.enumerated()), id: \.element.id) { i, stage in
-                        HStack(spacing: 8) {
-                            Image(systemName: i < model.currentStageIndex ? "checkmark.circle.fill" : i == model.currentStageIndex ? "circle.inset.filled" : "circle")
-                                .foregroundStyle(i <= model.currentStageIndex ? Theme.iris : Theme.faint)
-                            Text(stage.name).font(.dewy(13, i == model.currentStageIndex ? .semibold : .regular))
-                            Spacer()
-                            Text(i < model.currentStageIndex ? "הושלם" : i == model.currentStageIndex ? "עכשיו" : "בהמשך")
-                                .font(.dewy(11)).foregroundStyle(Theme.muted)
-                        }
-                    }
+            ProgressView(value: programProgress).tint(Theme.iris)
+
+            // One line: done, now, next.
+            HStack(spacing: 10) {
+                if model.currentStageIndex > 0 {
+                    status("checkmark.circle.fill", model.stages.prefix(model.currentStageIndex).map(\.name).joined(separator: ", "), Theme.iris)
+                }
+                status("circle.inset.filled", "עכשיו: \(model.currentStage.name)", Theme.iris)
+                if let next = model.nextStage {
+                    status("circle", "הבא: \(next.name)", Theme.faint)
                 }
             }
+            .lineLimit(1)
+            .minimumScaleFactor(0.85)
 
-            let marked = quiz.effectiveGoals.compactMap { id -> String? in
-                guard let c = Taxonomy.concern(id), let level = quiz.severity[id], level > 0 else { return nil }
-                return "\(c.title) (\(SeverityLevel.titles[min(level, 3)]))"
+            if !improved.isEmpty {
+                Text("השתפר: " + improved.prefix(3).joined(separator: ", "))
+                    .font(.dewy(12)).foregroundStyle(Theme.muted).lineLimit(2)
             }
-            if !marked.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("מה זיהינו").font(.dewy(13, .semibold))
-                    Text(marked.joined(separator: " · ")).font(.dewy(12)).foregroundStyle(Theme.muted)
-                }
-            }
-
-            if let checkIn = model.checkIns.last {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("בשאלון ההתאמה האחרון").font(.dewy(13, .semibold))
-                    Text("העור \(checkIn.change.title) לעומת תחילת השלב"
-                         + (checkIn.improvements.isEmpty ? "." : ": " + checkIn.improvements.joined(separator: ", ") + "."))
-                        .font(.dewy(12)).foregroundStyle(Theme.muted)
-                }
-            }
-
-            ClimateCard(climate: quiz.cityClimate, place: quiz.localEnvironment?.city ?? "ממוצע לישראל")
-
-            let flags = quiz.safetyFlags
-            if !flags.isEmpty {
-                ForEach(flags.indices, id: \.self) { i in
-                    Label(flags[i].text, systemImage: flags[i].icon)
-                        .font(.dewy(12))
-                        .foregroundStyle(Theme.sageText)
-                }
-            }
-
-            Button("לסריקה ועדכון הפרופיל") { model.selectedTab = .scan }
-                .buttonStyle(.dewySecondary)
         }
         .dewyCard()
+    }
+
+    private func status(_ icon: String, _ text: String, _ color: Color) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: icon).font(.dewy(11)).foregroundStyle(color)
+            Text(text).font(.dewy(12))
+        }
     }
 }
