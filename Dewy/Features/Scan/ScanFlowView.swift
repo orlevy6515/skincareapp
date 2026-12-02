@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum ScanStep: Hashable {
-    case consent, capture, analysis, age, skin, offer
+    case consent, capture, analysis, quiz(Int), summary, offer
 }
 
 /// Free AI scan: consent → selfie → annotated result → prefilled questionnaire → routine offer.
@@ -16,8 +16,8 @@ struct ScanFlowView: View {
                     case .consent: ConsentView(path: $path)
                     case .capture: CaptureView(path: $path)
                     case .analysis: AnalysisView(path: $path)
-                    case .age: AgeQuestionView(path: $path)
-                    case .skin: SkinQuestionView(path: $path)
+                    case .quiz(let index): QuizStepView(index: index, path: $path)
+                    case .summary: QuizSummaryView(path: $path)
                     case .offer: RoutineOfferView(onDone: { path = [] })
                     }
                 }
@@ -167,7 +167,7 @@ struct CaptureView: View {
         VStack(spacing: 16) {
             ZStack {
                 RoundedRectangle(cornerRadius: 28).fill(Color(hex: 0x2A2624))
-                FacePhoto(index: 1)
+                FacePhoto(index: 1, photoName: "face_scan")
                     .clipShape(RoundedRectangle(cornerRadius: 28))
                     .opacity(0.9)
                 Ellipse()
@@ -186,10 +186,11 @@ struct CaptureView: View {
             }
             .frame(maxHeight: 420)
 
-            HStack(spacing: 8) {
-                Chip(title: "תאורה טובה", kind: .ai, systemImage: "checkmark")
-                Chip(title: "פנים במרכז", kind: .ai, systemImage: "checkmark")
-                Chip(title: "בלי איפור", kind: .plain)
+            HStack(spacing: 0) {
+                tip("eyeglasses", "בלי משקפיים")
+                tip("comb", "שיער אחורה")
+                tip("sun.max", "מול אור יום")
+                tip("face.smiling", "בלי איפור")
             }
 
             Text("בגרסה הזו הצילום מדומה. המצלמה האמיתית עם בדיקת איכות תתווסף בשלב הבא.")
@@ -205,6 +206,16 @@ struct CaptureView: View {
         .background(Theme.porcelain)
         .navigationTitle("צילום סלפי")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func tip(_ icon: String, _ text: String) -> some View {
+        VStack(spacing: 4) {
+            Image(systemName: icon).font(.system(size: 20, weight: .light))
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(Theme.stone))
+            Text(text).font(.system(size: 11)).foregroundStyle(Theme.muted)
+        }
+        .frame(maxWidth: .infinity)
     }
 
     private func startScan() {
@@ -231,7 +242,7 @@ struct AnalysisView: View {
             VStack(alignment: .leading, spacing: 12) {
                 GeometryReader { geo in
                     ZStack {
-                        FacePhoto(index: 0)
+                        FacePhoto(index: 0, photoName: "face_scan")
                         ForEach(Mock.findings) { f in
                             let x = geo.size.width * f.x
                             let y = geo.size.height * f.y
@@ -279,7 +290,7 @@ struct AnalysisView: View {
                 Text("הניתוח נועד להכוונה קוסמטית בלבד ואינו אבחנה רפואית.")
                     .font(.system(size: 11)).foregroundStyle(Theme.muted)
 
-                Button("המשך לשאלון") { path.append(.age) }
+                Button("המשך לשאלון") { path.append(.quiz(0)) }
                     .buttonStyle(.dewyPrimary)
             }
             .padding(16)
@@ -304,157 +315,3 @@ struct AnalysisView: View {
     }
 }
 
-// MARK: - Questionnaire
-
-struct QuizHeader: View {
-    let step: Int
-    let total: Int
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            ProgressView(value: Double(step), total: Double(total)).tint(Theme.ink)
-        }
-    }
-}
-
-struct AgeQuestionView: View {
-    @Binding var path: [ScanStep]
-    @State private var selected = "18–24"
-    private let options = ["מתחת ל־13", "13–17", "18–24", "25–34", "35–44", "45–54", "55+"]
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                QuizHeader(step: 1, total: 7)
-                Text("בת כמה את?").font(Theme.display(22))
-                Text("הגיל משנה את מה שהעור צריך, ומה שעדיף לו לא לקבל.").captionStyle()
-
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 6) {
-                    ForEach(options, id: \.self) { option in
-                        Button { selected = option } label: {
-                            Text(option)
-                                .font(.system(size: 14))
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 11)
-                                .foregroundStyle(selected == option ? .white : Theme.ink)
-                                .background(RoundedRectangle(cornerRadius: 10).fill(selected == option ? Theme.ink : .white))
-                                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.line, lineWidth: Theme.hairline))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-
-                ageNote
-
-                Button("הבא") { path.append(.skin) }
-                    .buttonStyle(.dewyPrimary)
-                    .disabled(selected == options[0])
-            }
-            .padding(16)
-        }
-        .background(Theme.porcelain)
-        .navigationTitle("שאלה 1 מתוך 7")
-        .navigationBarTitleDisplayMode(.inline)
-    }
-
-    @ViewBuilder
-    private var ageNote: some View {
-        if selected == options[0] {
-            note(title: "פרופיל ילד בחשבון של הורה",
-                 body: "מתחת לגיל 13 אין סריקה ואין תמונות. ההורה מוסיף פרופיל ילד מתוך החשבון שלו ומקבל שגרה בסיסית: ניקוי עדין, לחות והגנה. זה כל מה שעור של ילד צריך.")
-        } else if selected == options[1] {
-            note(title: "שגרה עדינה לגיל ההתבגרות",
-                 body: "3 שלבים: ניקוי עדין, לחות והגנה. בלי רטינול, חומצות חזקות או אנטי־אייג׳ינג. החשבון יקושר להורה, שמאשר הסכמה ורכישות. התמונות נשארות פרטיות.")
-        }
-    }
-
-    private func note(title: String, body: String) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.system(size: 13, weight: .semibold))
-            Text(body).font(.system(size: 12))
-        }
-        .foregroundStyle(Theme.sageText)
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Theme.sage))
-    }
-}
-
-struct SkinQuestionView: View {
-    @Binding var path: [ScanStep]
-    @State private var skinType = "מעורב"
-    @State private var concerns: Set<String> = ["אדמומיות", "נקבוביות"]
-    @State private var budget = 250.0
-    @State private var pregnant = false
-
-    private let types: [[String]] = [["יבש", "תחושת מתיחה"], ["שמן", "ברק לאורך היום"], ["מעורב", "שומני באזור T"], ["רגיש", "מגיב בקלות"]]
-    private let allConcerns = ["אדמומיות", "נקבוביות", "קמטוטים", "כתמים", "אקנה", "יובש", "כהות"]
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                QuizHeader(step: 2, total: 7)
-                Text("מה סוג העור שלך?").font(.system(size: 20, weight: .semibold))
-                Text("מילאנו מראש לפי הסריקה. אפשר לשנות.").captionStyle()
-
-                ForEach(types, id: \.self) { type in
-                    Button { skinType = type[0] } label: {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(type[0]).font(.system(size: 14, weight: .semibold))
-                                Text(type[1]).captionStyle()
-                            }
-                            Spacer()
-                            if type[0] == "מעורב" {
-                                Chip(title: "AI", kind: .ai, systemImage: "checkmark")
-                            }
-                            Image(systemName: skinType == type[0] ? "largecircle.fill.circle" : "circle")
-                                .foregroundStyle(skinType == type[0] ? Theme.ink : Theme.chipBorder)
-                        }
-                        .foregroundStyle(Theme.ink)
-                        .dewyCard(padding: 10, highlighted: skinType == type[0])
-                    }
-                    .buttonStyle(.plain)
-                }
-
-                Text("מה מטריד אותך?").font(.system(size: 15, weight: .semibold)).padding(.top, 8)
-                FlowLayout {
-                    ForEach(allConcerns, id: \.self) { c in
-                        ToggleChip(title: c, isOn: Binding(
-                            get: { concerns.contains(c) },
-                            set: { on in if on { concerns.insert(c) } else { concerns.remove(c) } }))
-                    }
-                }
-
-                Text("תקציב לשלב").font(.system(size: 15, weight: .semibold)).padding(.top, 8)
-                Slider(value: $budget, in: 100...500, step: 10).tint(Theme.ink)
-                HStack {
-                    Text("₪100").captionStyle()
-                    Spacer()
-                    Text("עד \(shekels(Int(budget)))").font(.system(size: 14, weight: .semibold)).monospacedDigit()
-                    Spacer()
-                    Text("₪500").captionStyle()
-                }
-
-                Toggle("בהריון או מניקה", isOn: $pregnant)
-                    .tint(Theme.sageDeep)
-                    .padding(.top, 8)
-                if pregnant {
-                    Text("נוריד מהשגרה רטינואידים מכל סוג, ונמליץ להתייעץ עם רופא/ה לפני חומרים פעילים חזקים.")
-                        .font(.system(size: 12)).foregroundStyle(Theme.sageText)
-                }
-
-                Text("שאלות 3–7 (רגישות, מוצרים נוכחיים, חשיפה לשמש, כמות שלבים ויעדים) יתווספו בגרסה הבאה.")
-                    .font(.system(size: 11)).foregroundStyle(Theme.muted).padding(.top, 4)
-
-                Button("לבניית השגרה שלי") { path.append(.offer) }
-                    .buttonStyle(.dewyPrimary)
-                    .padding(.top, 6)
-            }
-            .padding(16)
-        }
-        .background(Theme.porcelain)
-        .navigationTitle("שאלה 2 מתוך 7")
-        .navigationBarTitleDisplayMode(.inline)
-    }
-}

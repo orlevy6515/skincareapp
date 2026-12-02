@@ -10,7 +10,14 @@ struct RoutineOfferView: View {
     @State private var showCheckout = false
     @State private var addMasks = false
 
-    private var steps: [RoutineStep] { part == .morning ? Mock.morning : Mock.evening }
+    private var steps: [RoutineStep] {
+        let all = part == .morning ? Mock.morning : Mock.evening
+        // A minimalist routine keeps only the essentials: cleanse, moisturize, protect.
+        if model.quiz.routineStyle == "מינימליסטית" {
+            return all.filter { ["ניקוי", "קרם", "SPF"].contains($0.slot) }
+        }
+        return all
+    }
 
     private var total: Int {
         let all = Mock.morning + Mock.evening.filter { e in !Mock.morning.contains { $0.product.id == e.product.id } }
@@ -24,6 +31,15 @@ struct RoutineOfferView: View {
                 Text("השגרה המומלצת לך").font(.system(size: 26, weight: .semibold))
 
                 timeline
+
+                if !model.quiz.goals.isEmpty {
+                    Label("נבנתה לפי: " + model.quiz.goals.compactMap { Taxonomy.concern($0)?.title }.joined(separator: " · "), systemImage: "sparkles")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.sageText)
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(Theme.sage))
+                }
 
                 Picker("זמן", selection: $part) {
                     ForEach(Daypart.allCases) { Text($0.rawValue).tag($0) }

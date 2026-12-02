@@ -73,4 +73,14 @@ enum Mock {
         Finding(title: "כהות", x: 0.66, y: 0.47, color: Theme.muted, confidence: 0.58),
         Finding(title: "פצעון", x: 0.56, y: 0.78, color: Theme.rose, confidence: 0.81),
     ]
+
+    /// Mock AI scan result in the spec's Finding shape.
+    static let aiFindings: [AIFinding] = [
+        AIFinding(concernID: "oiliness", region: "מצח ואף", severity: 2, confidence: 0.86),
+        AIFinding(concernID: "acne_inflammatory", region: "סנטר", severity: 1, confidence: 0.81),
+        AIFinding(concernID: "redness", region: "לחיים", severity: 1, confidence: 0.74),
+        AIFinding(concernID: "enlarged_pores", region: "אף", severity: 2, confidence: 0.72),
+        AIFinding(concernID: "pih", region: "לחי שמאל", severity: 1, confidence: 0.58),
+        AIFinding(concernID: "fine_lines", region: "מתחת לעיניים", severity: 1, confidence: 0.46),
+    ]
 }

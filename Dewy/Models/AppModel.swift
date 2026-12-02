@@ -27,6 +27,7 @@ final class AppModel {
     ]
 
     // Scan
+    var quiz = QuizAnswers()
     var hasConsented = false
     var hasScanned = false
 

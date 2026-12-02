@@ -1,0 +1,190 @@
+import SwiftUI
+import Observation
+
+/// A fine-grained skin concern from the spec's taxonomy (section 5.1).
+struct Concern: Identifiable, Hashable {
+    let id: String          // ConcernCode, e.g. "acne_comedonal_closed"
+    let title: String
+    let hint: String
+    let group: ConcernGroup
+    var referToDoctor = false
+}
+
+enum ConcernGroup: String, CaseIterable, Identifiable {
+    case acne = "אקנה ופצעונים"
+    case pigment = "כתמים וגוון"
+    case aging = "סימני גיל"
+    case texture = "נקבוביות ומרקם"
+    case hydration = "יובש ולחות"
+    case redness = "אדמומיות ורגישות"
+    case eyes = "אזור העיניים"
+    var id: String { rawValue }
+
+    var icon: String {
+        switch self {
+        case .acne: "circle.dotted"
+        case .pigment: "sun.max"
+        case .aging: "waveform.path"
+        case .texture: "circle.grid.3x3"
+        case .hydration: "drop"
+        case .redness: "flame"
+        case .eyes: "eye"
+        }
+    }
+}
+
+enum Taxonomy {
+    static let all: [Concern] = [
+        Concern(id: "acne_comedonal_closed", title: "בליטות קטנות מתחת לעור", hint: "קומדונים סגורים, בעיקר במצח ובסנטר", group: .acne),
+        Concern(id: "acne_comedonal_open", title: "נקודות שחורות", hint: "קומדונים פתוחים, בעיקר באף", group: .acne),
+        Concern(id: "acne_inflammatory", title: "פצעונים אדומים", hint: "פצעונים מודלקים, לפעמים עם מוגלה", group: .acne),
+        Concern(id: "acne_hormonal", title: "פצעונים בסנטר ובלסת", hint: "מופיעים לפני המחזור או בתקופות לחץ", group: .acne),
+        Concern(id: "acne_cystic", title: "פצעונים עמוקים וכואבים", hint: "מתחת לעור, נשארים זמן רב", group: .acne, referToDoctor: true),
+        Concern(id: "pie", title: "סימנים אדומים אחרי פצעונים", hint: "כתמים ורודים־אדומים שנשארים", group: .pigment),
+        Concern(id: "pih", title: "סימנים חומים אחרי פצעונים", hint: "כתמים כהים במקום שהיה פצעון", group: .pigment),
+        Concern(id: "solar_lentigines", title: "כתמי שמש", hint: "כתמים חומים מוגדרים, בלחיים ובמצח", group: .pigment),
+        Concern(id: "melasma", title: "כתמים הורמונליים (מלזמה)", hint: "כתמים סימטריים, לפעמים מהריון או גלולות", group: .pigment),
+        Concern(id: "dullness", title: "עור עמום", hint: "חסר זוהר, גוון לא אחיד", group: .pigment),
+        Concern(id: "scars_atrophic", title: "צלקות שקועות", hint: "גומות קטנות אחרי אקנה", group: .texture, referToDoctor: true),
+        Concern(id: "enlarged_pores", title: "נקבוביות מורחבות", hint: "בעיקר באף ובלחיים", group: .texture),
+        Concern(id: "rough_texture", title: "מרקם מחוספס", hint: "העור לא חלק למגע", group: .texture),
+        Concern(id: "fine_lines", title: "קמטוטים", hint: "קווים דקים, למשל ליד העיניים", group: .aging),
+        Concern(id: "wrinkles", title: "קמטים", hint: "קווים עמוקים יותר במצח או סביב הפה", group: .aging),
+        Concern(id: "laxity", title: "אובדן מוצקות", hint: "העור פחות גמיש וצונח מעט", group: .aging),
+        Concern(id: "dryness", title: "יובש וקילופים", hint: "העור מתקלף או מרגיש מתוח", group: .hydration),
+        Concern(id: "dehydration", title: "עור צמא", hint: "מרגיש מתוח אבל גם שומני", group: .hydration),
+        Concern(id: "oiliness", title: "שומניות וברק", hint: "ברק במהלך היום, בעיקר באזור T", group: .hydration),
+        Concern(id: "redness", title: "אדמומיות", hint: "בלחיים או סביב האף", group: .redness),
+        Concern(id: "compromised_barrier", title: "עור שצורב מכל מוצר", hint: "עקצוץ, צריבה או אדמומיות ממוצרים", group: .redness),
+        Concern(id: "rosacea", title: "הסמקה שחוזרת (רוזציאה)", hint: "אדמומיות שמתלקחת מחום, אלכוהול או אוכל חריף", group: .redness),
+        Concern(id: "dark_circles", title: "עיגולים כהים", hint: "מתחת לעיניים", group: .eyes),
+        Concern(id: "puffiness", title: "נפיחות מתחת לעיניים", hint: "בעיקר בבוקר", group: .eyes),
+    ]
+
+    static func concern(_ id: String) -> Concern? { all.first { $0.id == id } }
+    static func inGroup(_ group: ConcernGroup) -> [Concern] { all.filter { $0.group == group } }
+}
+
+/// What the AI scan "saw", with confidence. Thresholds from the spec:
+/// ≥ 0.7 prefilled as found, 0.4–0.7 asked as a question, < 0.4 dropped.
+struct AIFinding: Identifiable, Hashable {
+    var id: String { concernID }
+    let concernID: String
+    let region: String
+    let severity: Int
+    let confidence: Double
+
+    var isPrefilled: Bool { confidence >= 0.7 }
+    var isQuestion: Bool { confidence >= 0.4 && confidence < 0.7 }
+}
+
+enum AIAnswer: String, CaseIterable {
+    case yes = "כן, נכון"
+    case no = "לא"
+    case unsure = "לא בטוחה"
+}
+
+enum SeverityLevel {
+    static let titles = ["אין", "קל", "בינוני", "חזק"]
+}
+
+/// Every answer in the questionnaire. Prefilled from the (mock) AI scan.
+@Observable
+final class QuizAnswers {
+    var gender = "אישה"
+    var ageBand = "25–34"
+
+    var skinType = "מעורב"
+    var feelAfterCleansing = "שומני באזור T עד הצהריים"
+
+    var aiAnswers: [String: AIAnswer] = [:]
+
+    var mainConcernGroup: ConcernGroup = .acne
+    /// concern id → severity 1...3 (0 or missing = none)
+    var severity: [String: Int] = [:]
+
+    // Branching follow-ups
+    var acneFrequency = "כמה פעמים בחודש"
+    var acneTrigger: Set<String> = []
+    var pigmentCause = "שמש"
+    var agingArea: Set<String> = ["סביב העיניים"]
+    var rednessTriggers: Set<String> = []
+    var dryWhen = "כל השנה"
+
+    var reactionToActives = "לפעמים מגורה בהתחלה, אבל מסתדרת"
+    var reactedTo: Set<String> = []
+    var allergies = ""
+
+    var currentProducts: Set<String> = ["ניקוי", "קרם לחות"]
+    var prescriptions: Set<String> = []
+
+    var pregnancy = "לא"
+    var conditions: Set<String> = []
+
+    var city = "תל אביב"
+    var sunHabit = "מורחת קרם הגנה בבוקר ולא מחדשת"
+    var water = "משתדלת, לא תמיד מצליחה"
+    var sleep = "6–7 שעות"
+    var makeup = "לפעמים"
+
+    var routineStyle = "שגרה מאוזנת"
+    var minutes = "5–10 דקות"
+    var budget = 300.0
+    var fragranceFree = true
+
+    var goals: [String] = []   // ordered concern ids, max 3
+
+    init() {
+        for f in Mock.aiFindings where f.isPrefilled {
+            severity[f.concernID] = f.severity
+        }
+    }
+
+    // MARK: Derived
+
+    var selectedConcerns: [Concern] {
+        Taxonomy.all.filter { (severity[$0.id] ?? 0) > 0 }
+    }
+
+    var isChild: Bool { ageBand == "מתחת ל־13" }
+    var isTeen: Bool { ageBand == "13–17" }
+    var isPregnant: Bool { pregnancy != "לא" }
+
+    /// Hard safety flags (spec 5.3 and 5.7). Never learned away.
+    var safetyFlags: [(icon: String, text: String)] {
+        var flags: [(icon: String, text: String)] = []
+        if isPregnant { flags.append(("figure.and.child.holdinghands", "הריון או הנקה: בלי רטינואידים מכל סוג, וחומרים חזקים רק אחרי התייעצות עם רופא/ה")) }
+        if isTeen { flags.append(("person.badge.shield.checkmark", "גיל 13–17: שגרה עדינה, בלי רטינול, ויטמין C חזק או אנטי־אייג׳ינג. ההורה מאשר רכישות")) }
+        if conditions.contains("רוזציאה") || (severity["rosacea"] ?? 0) > 0 { flags.append(("flame", "רוזציאה: בשלבים 1–2 בלי חומצות, רטינואידים וויטמין C טהור")) }
+        if (severity["compromised_barrier"] ?? 0) > 0 || reactionToActives.hasPrefix("רגישה מאוד") { flags.append(("shield", "עור רגיש: מתחילים בחיזוק מחסום העור, ריכוזים נמוכים ובלי בישום")) }
+        if (severity["acne_cystic"] ?? 0) > 0 || (severity["scars_atrophic"] ?? 0) > 0 { flags.append(("stethoscope", "פצעונים עמוקים או צלקות: מומלץ להראות לרופא/ת עור. נבנה בינתיים שגרה עדינה")) }
+        if !prescriptions.isEmpty && !prescriptions.contains("אין") { flags.append(("pills", "טיפול במרשם: לא נוסיף חומרים פעילים שמתנגשים בו. כדאי לעדכן את הרופא/ה")) }
+        if conditions.contains("אקזמה") { flags.append(("hand.raised", "אקזמה: מוצרים בלי בישום ועם רכיבי הרגעה")) }
+        return flags
+    }
+
+    var cityClimate: (uv: Int, humidity: Int, note: String) {
+        switch city {
+        case "תל אביב", "חיפה", "נתניה", "אשדוד": (9, 72, "לחות גבוהה: מרקמים קלילים, ג׳ל וקרם הגנה שלא משמין")
+        case "ירושלים", "צפת": (8, 45, "יבש וקר בחורף: לחות עשירה יותר ומחסום עור")
+        case "באר שבע", "אילת": (11, 25, "שמש חזקה ואוויר יבש: הגנה גבוהה וחידוש כל שעתיים")
+        default: (9, 60, "שמש חזקה רוב השנה: קרם הגנה יומי")
+        }
+    }
+
+    /// One-line skin profile, e.g. "עור מעורב, רגיש. יעדים: ..."
+    var profileLine: String {
+        var parts = ["עור \(skinType)"]
+        if reactionToActives.hasPrefix("רגישה") || reactionToActives.hasPrefix("לפעמים") { parts.append("רגיש במידה") }
+        let goalText = (goals.isEmpty ? selectedConcerns.prefix(3).map(\.id) : goals).compactMap { id -> String? in
+            guard let c = Taxonomy.concern(id) else { return nil }
+            return "\(c.title) (\(SeverityLevel.titles[severity[id] ?? 1]))"
+        }
+        return parts.joined(separator: ", ") + (goalText.isEmpty ? "" : ". יעדים: " + goalText.joined(separator: ", "))
+    }
+
+    func toggleGoal(_ id: String) {
+        if let i = goals.firstIndex(of: id) { goals.remove(at: i) }
+        else if goals.count < 3 { goals.append(id) }
+    }
+}

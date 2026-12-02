@@ -70,7 +70,12 @@ struct ProductTile: View {
         RoundedRectangle(cornerRadius: corner)
             .fill(product.tint.opacity(0.55))
             .frame(width: size, height: size)
-            .overlay(BottleView(shape: product.shape, color: product.tint, height: size * 0.66))
+            .overlay {
+                AssetPhoto(name: Photos.product(product.id)) {
+                    BottleView(shape: product.shape, color: product.tint, height: size * 0.66)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: corner))
     }
 }
 
@@ -89,8 +94,21 @@ struct FaceAvatar: View {
     ]
 
     var body: some View {
+        AssetPhoto(name: Photos.face(index)) { drawnFace }
+            .frame(width: size, height: size)
+            .clipShape(Circle())
+            .overlay {
+                if ring {
+                    Circle().stroke(.white, lineWidth: 2)
+                    Circle().stroke(Theme.ink, lineWidth: 2).padding(-3)
+                }
+            }
+            .accessibilityHidden(true)
+    }
+
+    private var drawnFace: some View {
         let (skin, hair) = Self.palette[abs(index) % Self.palette.count]
-        Canvas { ctx, sz in
+        return Canvas { ctx, sz in
             let s = sz.width / 100
             ctx.fill(Path(CGRect(origin: .zero, size: sz)), with: .color(Color(hex: 0xE9E3DD)))
             var shoulders = Path()
@@ -113,15 +131,6 @@ struct FaceAvatar: View {
             smile.addQuadCurve(to: CGPoint(x: 54 * s, y: 65 * s), control: CGPoint(x: 50 * s, y: 67 * s))
             ctx.stroke(smile, with: .color(Color(hex: 0xA5706A).opacity(0.55)), style: StrokeStyle(lineWidth: 1.5 * s, lineCap: .round))
         }
-        .frame(width: size, height: size)
-        .clipShape(Circle())
-        .overlay {
-            if ring {
-                Circle().stroke(.white, lineWidth: 2)
-                Circle().stroke(Theme.ink, lineWidth: 2).padding(-3)
-            }
-        }
-        .accessibilityHidden(true)
     }
 }
 
@@ -129,12 +138,16 @@ struct FaceAvatar: View {
 struct FacePhoto: View {
     let index: Int
     var redness = false
+    var photoName: String? = nil
 
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                FaceAvatar(index: index, size: geo.size.width)
-                    .clipShape(Rectangle())
+                AssetPhoto(name: photoName ?? Photos.face(index)) {
+                    FaceAvatar(index: index, size: geo.size.width)
+                }
+                .frame(width: geo.size.width, height: geo.size.height)
+                .clipShape(Rectangle())
                 if redness {
                     Circle().fill(Color(hex: 0xD98C86).opacity(0.35))
                         .frame(width: geo.size.width * 0.14)
