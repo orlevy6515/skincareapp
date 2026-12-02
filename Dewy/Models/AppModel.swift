@@ -346,7 +346,7 @@ final class AppModel {
         default: break
         }
         let i = currentStageIndex + 1
-        if let focus = nextFocus, stages.indices.contains(i), stages[i].focus != focus, stages[i].name != "תחזוקה" {
+        if let focus = nextFocus, !doneFocus.contains(focus), stages.indices.contains(i), stages[i].focus != focus, stages[i].name != "תחזוקה" {
             if let j = stages.indices.first(where: { $0 > i && stages[$0].focus == focus && stages[$0].name != "תחזוקה" }) {
                 // The chosen area was planned later: bring it forward, keep each slot's benefit.
                 let a = stages[i], b = stages[j]
@@ -373,6 +373,12 @@ final class AppModel {
         profileUpdatedBy = source
         save()
     }
+
+    /// The week of the current stage, never past its last week (an extension adds weeks).
+    var currentWeek: Int { min(dayInStage / 7 + 1, max(1, (currentStage.plannedDays + 6) / 7)) }
+
+    /// Areas the stages so far (including the current one) already worked on.
+    var doneFocus: Set<ConcernGroup> { Set(stages.prefix(currentStageIndex + 1).compactMap(\.focus)) }
 
     var currentCheckIn: StageCheckIn? { checkIns.first { $0.stageID == currentStage.id } }
 
@@ -426,7 +432,9 @@ final class AppModel {
     /// The area the latest scan shows most, when it is clearly visible.
     var scanSuggestedFocus: ConcernGroup? {
         guard let scan = stageScan else { return nil }
+        let done = doneFocus
         let top = ScanRecord.signs
+            .filter { !done.contains($0.group) }
             .compactMap { sign in scan.metrics[sign.id].map { (group: sign.group, value: $0) } }
             .max { $0.value < $1.value }
         guard let top, top.value >= 0.4 else { return nil }

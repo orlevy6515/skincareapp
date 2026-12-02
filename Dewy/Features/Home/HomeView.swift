@@ -20,7 +20,7 @@ struct HomeView: View {
                     todayCard
                     VStack(alignment: .leading, spacing: 8) {
                         Text("המפה שלי").font(.dewy(15, .semibold))
-                        StageMapView(stages: model.stages, currentWeek: model.dayInStage / 7 + 1) { stage in
+                        StageMapView(stages: model.stages, currentWeek: model.currentWeek) { stage in
                             selectedStage = stage
                         }
                     }
@@ -58,7 +58,7 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 4) {
                 (Text(greeting + ", ") + Text(Mock.me.name).foregroundStyle(Theme.auroraText))
                     .font(Theme.display(32))
-                Text("שלב \(model.currentStage.id) מתוך \(model.stages.count) · \(model.currentStage.name) · שבוע \(model.dayInStage / 7 + 1)")
+                Text("שלב \(model.currentStage.id) מתוך \(model.stages.count) · \(model.currentStage.name) · שבוע \(model.currentWeek)")
                     .font(.dewy(14))
                     .foregroundStyle(Theme.muted)
             }

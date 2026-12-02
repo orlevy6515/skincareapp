@@ -699,8 +699,8 @@ struct SkinScoreCard: View {
         .sensoryFeedback(.success, trigger: celebrate) { _, on in on && gain > 0 }
         .onAppear {
             guard shown == nil else { return }
-            withAnimation(.easeOut(duration: 0.9).delay(0.3)) { shown = after.skinScore }
-            withAnimation(.spring(response: 0.4, dampingFraction: 0.6).delay(1.1)) { celebrate = true }
+            withAnimation(.easeOut(duration: 1.0).delay(0.9)) { shown = after.skinScore }  // after the camera screen has closed
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.6).delay(1.9)) { celebrate = true }
         }
     }
 

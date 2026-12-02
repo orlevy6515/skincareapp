@@ -104,7 +104,7 @@ struct StageMapView: View {
             Text(stage.name).font(.dewy(13, .bold)).lineLimit(1).minimumScaleFactor(0.8)
             Group {
                 if stage.status == .current {
-                    Text("שבוע \(currentWeek) מתוך \(stage.weeks)")
+                    Text("שבוע \(currentWeek) מתוך \((stage.plannedDays + 6) / 7)")
                 } else {
                     Text("\(stage.weeks) שבועות")
                 }

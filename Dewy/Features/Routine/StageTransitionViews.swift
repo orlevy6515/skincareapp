@@ -302,10 +302,11 @@ struct StageCompleteView: View {
     /// Areas the next stage could work on: what's left of the person's ranking first, then the rest.
     private var focusOptions: [ConcernGroup] {
         guard let next = model.nextStage, next.name != "תחזוקה" else { return [] }
-        let done = Set(model.stages.prefix(model.currentStageIndex + 1).compactMap(\.focus))
-        let ranked = model.quiz.ranking.filter { !done.contains($0) }
-        let planned = model.stages.dropFirst(model.currentStageIndex + 1).compactMap(\.focus).filter { !done.contains($0) }
-        var seen = Set<ConcernGroup>()
+        let done = model.doneFocus
+        let ranked = model.quiz.ranking
+        let planned = model.stages.dropFirst(model.currentStageIndex + 1).compactMap(\.focus)
+        // Never offer an area a finished stage (or this one) already covered.
+        var seen = done
         return (ranked + planned + ConcernGroup.allCases).filter { seen.insert($0).inserted }
     }
 

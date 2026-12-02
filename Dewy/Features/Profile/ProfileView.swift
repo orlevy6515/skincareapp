@@ -11,9 +11,9 @@ struct ProfileView: View {
                                   journey: model.sharesProgress
                                     ? "אני ביום \(min(model.dayInStage, model.currentStage.plannedDays)) מתוך \(model.currentStage.plannedDays) · שלב ה\(model.currentStage.name)"
                                     : nil,
-                                  skinTags: model.hasScanned
-                                    ? ["עור \(model.quiz.effectiveSkinType)", model.quiz.sensitivityText, model.quiz.ranking.first?.rawValue].compactMap { $0 }
-                                    : nil)
+                                  // Same source as the skin profile card, so they always agree.
+                                  skinTags: ["עור \(model.quiz.effectiveSkinType)", model.quiz.sensitivityText,
+                                             model.quiz.ranking.first?.rawValue].compactMap { $0 })
 
                     SkinProfileCard()
 
