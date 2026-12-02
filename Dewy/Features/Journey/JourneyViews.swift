@@ -647,26 +647,6 @@ struct SkinProfileCard: View {
 
 // MARK: - Scan comparison
 
-/// The face photos from every scan, first to latest, private to the person.
-struct ScanPhotoStrip: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(Array(model.scans.enumerated()), id: \.offset) { _, scan in
-                    VStack(spacing: 3) {
-                        ScanPhotoView(record: scan).frame(width: 104)
-                        Text(scan.title(in: model.stages)).font(.dewy(10)).foregroundStyle(Theme.muted).lineLimit(1)
-                        Text("ציון \(scan.skinScore)").font(.dewy(10, .semibold)).monospacedDigit()
-                    }
-                    .frame(width: 104)
-                }
-            }
-        }
-    }
-}
-
 /// Two face scans side by side: the skin score and every sign, before and now.
 struct ScanCompareCard: View {
     let before: ScanRecord
@@ -689,13 +669,6 @@ struct ScanCompareCard: View {
                 .monospacedDigit()
             }
             Text("ציון עור, לפני ועכשיו").captionStyle()
-
-            if before.photoFile != nil || after.photoFile != nil {
-                HStack(spacing: 8) {
-                    ScanPhotoView(record: before, label: "לפני")
-                    ScanPhotoView(record: after, label: "עכשיו")
-                }
-            }
 
             ForEach(changes) { change in
                 VStack(alignment: .leading, spacing: 4) {

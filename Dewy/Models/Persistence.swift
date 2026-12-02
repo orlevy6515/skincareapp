@@ -1,7 +1,7 @@
 import Foundation
 
 /// Everything that must survive closing the app, saved as one JSON file in Application Support.
-/// Photos are never saved here; scan photos live in PhotoStore and are referenced by file name.
+/// Photos are never saved here; only the questionnaire answers derived from them.
 struct SavedState: Codable {
     var version = 1
     var stages: [Stage]

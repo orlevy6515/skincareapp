@@ -153,10 +153,8 @@ struct StageDetailSheet: View {
             switch stage.status {
             case .done(let stars):
                 HStack { Text("הושלם"); StarsView(rating: stars, size: 13) }
-                stageScan
             case .current:
                 Text("השלב הנוכחי שלך").foregroundStyle(Theme.sageDeep)
-                stageScan
             case .locked:
                 Text("ייפתח אחרי סיום השלב הקודם, עם 80% התמדה ובלי גירוי חזק ב־14 הימים האחרונים.")
                     .captionStyle()
@@ -168,14 +166,6 @@ struct StageDetailSheet: View {
         .padding(24)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.porcelain)
-    }
-
-    /// The stage's end scan next to the one before it, when there is one.
-    @ViewBuilder
-    private var stageScan: some View {
-        if let i = model.scans.lastIndex(where: { $0.stageID == stage.id }), i > 0 {
-            ScrollView { ScanCompareCard(before: model.scans[i - 1], after: model.scans[i]) }
-        }
     }
 }
 

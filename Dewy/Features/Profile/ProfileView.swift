@@ -25,11 +25,7 @@ struct ProfileView: View {
 
                     VStack(alignment: .leading, spacing: 8) {
                         Text("ההתקדמות שלי").font(.dewy(15, .semibold))
-                        if model.scans.contains(where: { $0.photoFile != nil }) {
-                            ScanPhotoStrip()
-                        } else {
-                            ProgressPhotos(face: Mock.me.face)
-                        }
+                        ProgressPhotos(face: Mock.me.face)
                         Text("תמונות פנים פרטיות כברירת מחדל. את בוחרת מה לפרסם.").captionStyle()
                     }
 
