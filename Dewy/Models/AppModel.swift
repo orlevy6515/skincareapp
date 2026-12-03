@@ -19,6 +19,8 @@ final class AppModel {
     var evening: [RoutineStep] = Mock.evening
     var daypart: Daypart = Daypart.now()
     var nightMode: NightMode = .auto
+    /// Products the person already owns: in the routine, or waiting on her shelf.
+    var shelf: [ShelfItem] = []
     /// Bumped when every step of today is ticked, to play the confetti.
     var dayCompletedCelebration = 0
     var doneSteps: Set<String> = ["m1", "m2"]
@@ -178,6 +180,7 @@ final class AppModel {
         hasAccount = s.hasAccount ?? false
         accountEmail = s.accountEmail
         nightMode = s.nightMode ?? .auto
+        shelf = s.shelf ?? []
         rollover()
     }
 
@@ -196,7 +199,7 @@ final class AppModel {
             profileUpdatedAt: profileUpdatedAt, profileUpdatedBy: profileUpdatedBy, scans: scans,
             stageRoutines: stageRoutines, levelUpSnoozed: levelUpSnoozed, levelUpPostponed: levelUpPostponed,
             profileName: profileName, profileHandle: profileHandle, profileBio: profileBio,
-            hasAccount: hasAccount, accountEmail: accountEmail, nightMode: nightMode))
+            hasAccount: hasAccount, accountEmail: accountEmail, nightMode: nightMode, shelf: shelf))
     }
 
     /// Back to the demo data, for testing from scratch.
@@ -239,6 +242,7 @@ final class AppModel {
         profileBio = nil
         AvatarStore.delete()
         avatar = nil
+        shelf = []
         expiredPoints = nil
         selectedTab = .home
     }
@@ -273,6 +277,122 @@ final class AppModel {
     func setNightMode(_ mode: NightMode) {
         nightMode = mode
         save()
+    }
+
+    // MARK: My shelf
+
+    /// Adds a product she owns: into the routine when it fits now, otherwise onto the shelf.
+    @discardableResult
+    func addToShelf(_ item: ShelfItem, use verdict: ShelfAdvisor.Verdict) -> ShelfItem {
+        var item = item
+        item.note = verdict.detail
+        switch verdict.action {
+        case .shelve(let stageID):
+            item.placement = .onShelf
+            item.targetStageID = stageID
+        case .replace, .add:
+            apply(verdict.action, to: &item)
+        }
+        shelf.removeAll { $0.id == item.id }
+        shelf.insert(item, at: 0)
+        markProfileUpdated(by: "המדף שלי")
+        save()
+        return item
+    }
+
+    private func apply(_ action: ShelfAdvisor.Verdict.Action, to item: inout ShelfItem) {
+        let product = item.product
+        switch action {
+        case .replace(let stepIDs):
+            for id in stepIDs {
+                if let i = morning.firstIndex(where: { $0.id == id }) {
+                    item.replaced[id] = morning[i].product
+                    morning[i].product = product
+                }
+                if let i = evening.firstIndex(where: { $0.id == id }) {
+                    item.replaced[id] = evening[i].product
+                    evening[i].product = product
+                }
+            }
+        case .add(let part):
+            let step = RoutineStep(id: "own-\(item.id)-\(part == .morning ? "m" : "e")", slot: item.kind.slot,
+                                   product: product, amount: item.kind.amount, reason: "מהמדף שלך")
+            var steps = part == .morning ? morning : evening
+            // Before the moisturiser and sunscreen, after cleansing and toning.
+            let at = steps.firstIndex { $0.slot == "קרם" || $0.slot == "SPF" } ?? steps.count
+            steps.insert(step, at: item.kind == .spf ? steps.count : at)
+            if part == .morning { morning = steps } else { evening = steps }
+            item.addedSteps.append(step.id)
+        case .shelve:
+            return
+        }
+        item.placement = .inRoutine
+        item.targetStageID = nil
+        syncLadders()
+    }
+
+    /// Takes her product out of the routine (the replaced products come back) and keeps it on the shelf.
+    func moveToShelf(_ item: ShelfItem) {
+        guard var item = shelf.first(where: { $0.id == item.id }) else { return }
+        for (stepID, original) in item.replaced {
+            if let i = morning.firstIndex(where: { $0.id == stepID }) { morning[i].product = original }
+            if let i = evening.firstIndex(where: { $0.id == stepID }) { evening[i].product = original }
+        }
+        morning.removeAll { item.addedSteps.contains($0.id) }
+        evening.removeAll { item.addedSteps.contains($0.id) }
+        doneSteps.subtract(item.addedSteps)
+        item.replaced = [:]
+        item.addedSteps = []
+        item.placement = .onShelf
+        item.note = "הוצאת אותו מהשגרה. הוא מחכה במדף שלך."
+        if let i = shelf.firstIndex(where: { $0.id == item.id }) { shelf[i] = item }
+        save()
+    }
+
+    /// Puts a shelf product into today's routine, as the advisor suggests now.
+    func useFromShelf(_ item: ShelfItem) {
+        let verdict = ShelfAdvisor.verdict(for: item, model: self)
+        var item = item
+        item.suggestionDismissed = false
+        if verdict.fitsNow {
+            item.note = verdict.detail
+            apply(verdict.action, to: &item)
+        } else {
+            // Not a fit by the rules, but it is her choice: add it where it would go.
+            let part = item.actives.compactMap(\.part).first ?? (item.kind == .spf ? .morning : .evening)
+            item.note = "הוספת אותו לשגרה בעצמך. אם העור מגיב, אפשר להוציא אותו בהקשה."
+            apply(.add(part), to: &item)
+        }
+        if let i = shelf.firstIndex(where: { $0.id == item.id }) { shelf[i] = item }
+        save()
+    }
+
+    func removeFromShelf(_ item: ShelfItem) {
+        if item.placement == .inRoutine { moveToShelf(item) }
+        shelf.removeAll { $0.id == item.id }
+        save()
+    }
+
+    func dismissShelfSuggestion(_ item: ShelfItem) {
+        if let i = shelf.firstIndex(where: { $0.id == item.id }) { shelf[i].suggestionDismissed = true }
+        save()
+    }
+
+    /// Shelf products whose time has come: the current stage is the one we kept them for.
+    var shelfSuggestions: [ShelfItem] {
+        shelf.filter { $0.placement == .onShelf && !$0.suggestionDismissed && $0.targetStageID == currentStage.id }
+    }
+
+    /// A new stage brings a new routine: her products go back to the shelf and are suggested again for this stage.
+    private func returnOwnProductsToShelf() {
+        for i in shelf.indices where shelf[i].placement == .inRoutine {
+            shelf[i].placement = .onShelf
+            shelf[i].replaced = [:]
+            shelf[i].addedSteps = []
+            shelf[i].targetStageID = currentStage.id
+            shelf[i].suggestionDismissed = false
+            shelf[i].note = "השלב התחלף. נבדוק אם הוא עדיין מתאים לשגרה החדשה."
+        }
     }
 
     func steps(for part: Daypart) -> [RoutineStep] {
@@ -746,6 +866,7 @@ final class AppModel {
         stages[currentStageIndex].status = .current
         packageState = .awaitingDelivery
         dayInStage = 0
+        returnOwnProductsToShelf()
         points += stages[currentStageIndex].price
         purchasedAt = .now
         save()
@@ -765,6 +886,7 @@ final class AppModel {
         pendingPackage = Set((morning + evening).map(\.product.id))
         ladders = [:]
         stageRoutines = [:]
+        returnOwnProductsToShelf()
         syncLadders()
         save()
     }

@@ -30,6 +30,7 @@ struct HomeView: View {
                     }
                     .riseIn(delay: 0.2)
                     LevelUpNudgeCard(checking: $toleranceCheck)
+                    ShelfSuggestionCard()
                     ReminderPromptCard()
                     Button {
                         showIrritation = true

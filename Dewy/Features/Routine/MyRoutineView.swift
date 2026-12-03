@@ -104,6 +104,7 @@ struct MyRoutineView: View {
                     }
                 }
 
+                OwnProductPrompt()
 
                 successCard
 

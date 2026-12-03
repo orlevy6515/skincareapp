@@ -25,6 +25,8 @@ struct ProfileView: View {
 
                     ReorderCard(title: "מוצרים להזמנה חוזרת", showsWhenEmpty: true)
 
+                    MyShelfCard()
+
                     ActiveLaddersCard()
 
                     if model.packageState == .active { NextStageGateCard() }
