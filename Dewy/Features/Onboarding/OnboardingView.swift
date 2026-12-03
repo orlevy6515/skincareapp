@@ -59,18 +59,12 @@ private struct WelcomeScreen: View {
     var body: some View {
         ZStack {
             AuroraBackground().ignoresSafeArea()
+            CloudDrift().ignoresSafeArea()
             VStack(spacing: 20) {
                 Spacer()
-                GlassTile(corner: 40) {
-                    DewyWordmark(size: 44, color: .white)
-                        .frame(width: 132, height: 132)
-                }
-                Text("טיפוח קוריאני\nשנבנה סביב\nהעור שלך")
-                    .font(Theme.display(40))
-                    .lineSpacing(-6)
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(.white)
-                    .shadow(color: Color(hex: 0x3A1D99).opacity(0.3), radius: 12, y: 6)
+                DewyWordmark(size: 58, color: .white)
+                    .background { CloudPuff().frame(width: 300, height: 150).opacity(0.45) }
+                Spacer().frame(height: 12)
                 VStack(alignment: .leading, spacing: 12) {
                     row(.person, "יוצרים חשבון בחצי דקה")
                     row(.scan, "סריקת פנים ושאלון קצר")

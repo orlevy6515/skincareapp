@@ -124,18 +124,12 @@ struct SplashView: View {
     var body: some View {
         ZStack {
             AuroraBackground().ignoresSafeArea()
-            VStack(spacing: 22) {
-                GlassTile(corner: 44) {
-                    DewyWordmark(size: 50, color: .white, written: written)
-                        .frame(width: 150, height: 150)
-                }
-                .scaleEffect(shown ? 1 : 0.92)
-                Text("טיפוח קוריאני\nשנבנה סביב העור שלך")
-                    .font(.dewy(20, .regular))
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(.white.opacity(0.92))
-            }
-            .opacity(shown ? 1 : 0)
+            CloudDrift().ignoresSafeArea()
+            // Just the wordmark, floating on a soft cloud. No frame and no tagline.
+            DewyWordmark(size: 64, color: .white, written: written)
+                .background { CloudPuff().frame(width: 330, height: 170).opacity(shown ? 0.5 : 0) }
+                .scaleEffect(shown ? 1 : 0.94)
+                .opacity(shown ? 1 : 0)
         }
         .task {
             // Starts timing only once the splash is on screen, so a slow first launch doesn't eat it.
@@ -148,28 +142,82 @@ struct SplashView: View {
     }
 }
 
-/// The "dewy" wordmark: one continuous monoline script stroke (Assets: Wordmark, drawn from the
-/// OFL font Sacramento with a thickened stroke). `written` animates it being written left to right.
+/// The "dewy" wordmark: an elegant copperplate script (the OFL font Pinyon Script) with thick and thin strokes,
+/// a soft glow like light through a cloud, and a faint violet shadow so it stays crisp on white.
+/// `written` animates it being written left to right.
 struct DewyWordmark: View {
     var size: CGFloat = 40
     var color: Color = Theme.ink
     var written: CGFloat = 1
 
     var body: some View {
-        Image("Wordmark")
-            .renderingMode(.template)
-            .resizable()
-            .scaledToFit()
-            .frame(height: size * 1.4)
+        Text(verbatim: "dewy")
+            .font(.custom("PinyonScript-Regular", size: size * 1.75))
             .foregroundStyle(color)
+            .padding(.horizontal, size * 0.25)
+            .padding(.bottom, size * 0.35)  // room for the tail of the "y"
+            .fixedSize()
+            .shadow(color: .white.opacity(color == .white ? 0.75 : 0), radius: size * 0.22)
+            .shadow(color: Color(hex: 0x3A1D99).opacity(0.28), radius: size * 0.12, y: size * 0.05)
             .mask {
-                // Slightly larger than the image so the tail of the "y" is never cut.
                 Rectangle()
-                    .padding(-6)
+                    .padding(-size * 0.4)
                     .scaleEffect(x: written, y: 1, anchor: .leading)
             }
             .environment(\.layoutDirection, .leftToRight)
             .accessibilityLabel("Dewy")
+    }
+}
+
+/// A soft cloud: overlapping blurred puffs, lit from the top.
+struct CloudPuff: View {
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width, h = geo.size.height
+            ZStack {
+                Ellipse().frame(width: w * 0.9, height: h * 0.5).position(x: w * 0.5, y: h * 0.68)
+                Circle().frame(width: h * 0.62).position(x: w * 0.32, y: h * 0.5)
+                Circle().frame(width: h * 0.8).position(x: w * 0.55, y: h * 0.4)
+                Circle().frame(width: h * 0.55).position(x: w * 0.76, y: h * 0.55)
+            }
+            .foregroundStyle(LinearGradient(colors: [.white, .white.opacity(0.75)], startPoint: .top, endPoint: .bottom))
+            .blur(radius: h * 0.14)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Clouds drifting slowly across the sky behind the logo.
+struct CloudDrift: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            GeometryReader { geo in
+                let w = geo.size.width, h = geo.size.height
+                ZStack {
+                    cloud(w * 0.9, x: drift(t, speed: 14, phase: 0, width: w), y: h * 0.16, opacity: 0.35)
+                    cloud(w * 0.7, x: drift(t, speed: 9, phase: 0.55, width: w), y: h * 0.3, opacity: 0.22)
+                    cloud(w * 1.1, x: drift(t, speed: 11, phase: 0.3, width: w), y: h * 0.74, opacity: 0.3)
+                    cloud(w * 0.8, x: drift(t, speed: 16, phase: 0.8, width: w), y: h * 0.9, opacity: 0.25)
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    /// Moves across the screen and wraps around, so the sky never empties.
+    private func drift(_ t: Double, speed: Double, phase: Double, width: CGFloat) -> CGFloat {
+        let span = Double(width) * 2
+        let x = (t * speed + phase * span).truncatingRemainder(dividingBy: span)
+        return CGFloat(x) - width * 0.5
+    }
+
+    private func cloud(_ width: CGFloat, x: CGFloat, y: CGFloat, opacity: Double) -> some View {
+        CloudPuff().frame(width: width, height: width * 0.45).position(x: x, y: y).opacity(opacity)
     }
 }
 
