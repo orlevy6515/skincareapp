@@ -58,6 +58,30 @@ enum Daypart: String, CaseIterable, Identifiable, Codable {
     case morning = "בוקר"
     case evening = "ערב"
     var id: String { rawValue }
+
+    /// Which routine fits the time of day: evening from 3 PM.
+    static func now(_ date: Date = .now) -> Daypart {
+        Calendar.current.component(.hour, from: date) >= 15 ? .evening : .morning
+    }
+}
+
+/// The dark night mood. Automatic: dark in the evening hours (7 PM to 5 AM) and whenever the evening routine is open.
+enum NightMode: String, CaseIterable, Identifiable, Codable {
+    case auto, always, off
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .auto: "אוטומטי"
+        case .always: "תמיד"
+        case .off: "כבוי"
+        }
+    }
+
+    static func isEveningHours(_ date: Date) -> Bool {
+        let hour = Calendar.current.component(.hour, from: date)
+        return hour >= 19 || hour < 5
+    }
 }
 
 struct RoutineStep: Identifiable, Hashable, Codable {

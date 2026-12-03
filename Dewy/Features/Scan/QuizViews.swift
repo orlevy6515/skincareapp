@@ -41,7 +41,7 @@ struct QuizStepView: View {
             }
         }
         .id(index)
-        .background(Theme.porcelain)
+        .dewyBackground()
         .ignoresSafeArea(edges: .top)
         .safeAreaInset(edge: .bottom) { footer }
         .navigationTitle("שאלה \(index + 1) מתוך \(QuizStep.allCases.count)")
@@ -198,7 +198,7 @@ struct QuizStepView: View {
             MultiChips(options: ["רטינול", "חומצות (AHA/BHA)", "ויטמין C", "בנזואיל פרוקסיד", "בישום", "שמנים אתריים", "אלכוהול", "לא ידוע לי"], selection: $quiz.reactedTo)
             TextField("אלרגיות ידועות (לא חובה)", text: $quiz.allergies)
                 .padding(12)
-                .background(RoundedRectangle(cornerRadius: 12).fill(.white))
+                .background(RoundedRectangle(cornerRadius: 12).fill(Theme.surface))
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line, lineWidth: Theme.hairline))
 
         case .currentRoutine:
@@ -324,7 +324,7 @@ struct OptionCard: View {
                         .font(.dewy(18, .light))
                         .frame(width: 36, height: 36)
                         .foregroundStyle(isSelected ? Theme.iris : Theme.ink)
-                        .background(Circle().fill(.white))
+                        .background(Circle().fill(Theme.surface))
                 }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title).font(.dewy(15, isSelected ? .semibold : .regular))
@@ -644,7 +644,7 @@ struct SeverityGrid: View {
                         }
                         .foregroundStyle(Theme.ink)
                         .padding(12)
-                        .background(RoundedRectangle(cornerRadius: 12).fill(.white))
+                        .background(RoundedRectangle(cornerRadius: 12).fill(Theme.surface))
                         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line, lineWidth: Theme.hairline))
                     }
                     .buttonStyle(.plain)
@@ -715,7 +715,7 @@ struct RankingPicker: View {
                 Button { withAnimation(.snappy) { quiz.toggleRank(group) } } label: {
                     HStack(spacing: 12) {
                         ZStack {
-                            Circle().fill(rank != nil ? AnyShapeStyle(Theme.iris) : AnyShapeStyle(Color.white)).frame(width: 34, height: 34)
+                            Circle().fill(rank != nil ? AnyShapeStyle(Theme.iris) : AnyShapeStyle(Theme.surface)).frame(width: 34, height: 34)
                             if let rank {
                                 Text("\(rank + 1)").font(.dewy(15, .semibold)).foregroundStyle(.white)
                             } else {
@@ -785,7 +785,7 @@ struct QuizSummaryView: View {
                     } label: {
                         HStack {
                             Text("\(i + 1)").font(.dewy(13, .semibold)).foregroundStyle(.white)
-                                .frame(width: 24, height: 24).background(Circle().fill(Theme.ink))
+                                .frame(width: 24, height: 24).background(Circle().fill(Theme.accentGradient))
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(group.rawValue).font(.dewy(14, .semibold))
                                 // Every concern marked in this area, most severe first.
@@ -852,7 +852,7 @@ struct QuizSummaryView: View {
         }
         // Room for the tab bar, so the main button is visible without scrolling past it.
         .safeAreaPadding(.bottom, 80)
-        .background(Theme.porcelain)
+        .dewyBackground()
         .onAppear { model.markProfileUpdated(by: "סריקה ושאלון") }
         .navigationTitle("סיכום")
         .navigationBarTitleDisplayMode(.inline)

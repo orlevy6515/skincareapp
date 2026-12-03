@@ -18,7 +18,7 @@ struct MyRoutineView: View {
                     routine
                 }
             }
-            .background(Theme.porcelain)
+            .dewyBackground()
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showSuccess) { SuccessSheet() }
             .sheet(item: $selectedStep) { step in
@@ -35,7 +35,13 @@ struct MyRoutineView: View {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("שלב \(model.currentStage.id) · \(model.currentStage.name)").captionStyle()
-                        Text("השגרה שלי").font(.dewy(26, .semibold))
+                        HStack(spacing: 8) {
+                            Text("השגרה שלי").font(Theme.display(34))
+                            GlyphView(glyph: model.daypart == .evening ? .moon : .sun, size: 26, weight: 2, accent: true)
+                                .foregroundStyle(Theme.iris)
+                                .id(model.daypart)
+                                .transition(.scale.combined(with: .opacity))
+                        }
                     }
                     Spacer()
                     VStack(alignment: .trailing, spacing: 0) {
@@ -50,7 +56,7 @@ struct MyRoutineView: View {
                 .padding(.top, 8)
 
                 ProgressView(value: Double(model.dayInStage), total: Double(model.currentStage.plannedDays))
-                    .tint(Theme.ink)
+                    .tint(Theme.iris)
                 Text("החבילה הגיעה ב־\(model.packageArrivedOn) · עוד \(model.daysLeft) ימים לסיום השלב")
                     .font(.dewy(11))
                     .foregroundStyle(Theme.muted)
@@ -65,11 +71,23 @@ struct MyRoutineView: View {
                 }
                 .pickerStyle(.segmented)
                 .padding(.vertical, 4)
+                .animation(.spring(response: 0.4, dampingFraction: 0.7), value: model.daypart)
+
+                if model.daypart == .evening && model.nightMode == .auto {
+                    Text("מצב לילה: מסך כהה ורגוע לשגרת הערב")
+                        .font(.dewy(11))
+                        .foregroundStyle(Theme.muted)
+                        .transition(.opacity)
+                }
 
                 Color.clear.frame(height: 0)
                     .sensoryFeedback(.success, trigger: partComplete(model.daypart)) { _, now in now }
                 if partComplete(model.daypart) {
-                    Label("שגרת ה\(model.daypart.rawValue) הושלמה · סומנה בהתקדמות היומית", systemImage: "checkmark.circle.fill")
+                    Label {
+                        Text("שגרת ה\(model.daypart.rawValue) הושלמה · סומנה בהתקדמות היומית")
+                    } icon: {
+                        GlyphView(glyph: .sparkle, size: 18, accent: true)
+                    }
                         .font(.dewy(13, .medium))
                         .foregroundStyle(Theme.sageText)
                         .padding(10)
@@ -91,7 +109,7 @@ struct MyRoutineView: View {
 
                 if model.readiness.daysDone && !model.readiness.isReady {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("השלב הבא עוד נעול").font(.dewy(15, .semibold))
+                        Text("השלב הבא עוד נעול").font(Theme.headline(19))
                         ReadinessRows(readiness: model.readiness)
                         GuruCard(title: "למה מחכים", text: Guru.notReady(model.readiness))
                     }
@@ -126,15 +144,19 @@ struct MyRoutineView: View {
                 HStack(spacing: 10) {
                     ZStack {
                         Circle()
-                            .fill(done ? Theme.iris : .clear)
-                            .overlay(Circle().stroke(done ? Theme.iris : Theme.chipBorder, lineWidth: 1))
+                            .fill(done ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Color.clear))
+                            .overlay(Circle().stroke(done ? Color.clear : Theme.chipBorder, lineWidth: 1.2))
+                            .shadow(color: Theme.accentColors[1].opacity(done ? 0.4 : 0), radius: 6, y: 2)
                         if done {
-                            Image(systemName: "checkmark").font(.dewy(11, .bold)).foregroundStyle(.white)
+                            GlyphView(glyph: .check, size: 16, weight: 3)
+                                .foregroundStyle(.white)
+                                .transition(.scale(scale: 0.3).combined(with: .opacity))
                         } else {
-                            Text("\(number)").font(.dewy(12))
+                            Text("\(number)").font(.dewy(12, .medium))
                         }
                     }
-                    .frame(width: 26, height: 26)
+                    .frame(width: 28, height: 28)
+                    .pop(on: done)
 
                     ProductTile(product: step.product, size: 42, corner: 9)
                     VStack(alignment: .leading, spacing: 1) {
@@ -189,10 +211,10 @@ struct MyRoutineView: View {
             }
             Spacer()
             Button("+ הצלחה") { showSuccess = true }
-                .font(.dewy(13, .medium))
+                .font(.dewy(13, .semibold))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 14).padding(.vertical, 7)
-                .background(Capsule().fill(Theme.ink))
+                .background(Capsule().fill(Theme.accentGradient))
         }
         .padding(12)
         .background(RoundedRectangle(cornerRadius: 12).fill(Theme.sage))
@@ -232,7 +254,7 @@ struct StepDetailSheet: View {
             }
             if !step.product.why.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    Label("למה זה בשגרה שלך", systemImage: "sparkles")
+                    Label { Text("למה זה בשגרה שלך") } icon: { GlyphView(glyph: .sparkle, size: 18, accent: true) }
                         .font(.dewy(14, .semibold))
                         .foregroundStyle(Theme.sageText)
                     Text(step.product.why)
@@ -245,6 +267,6 @@ struct StepDetailSheet: View {
         }
         .font(.dewy(15))
         .padding(24)
-        .background(Theme.porcelain)
+        .dewyBackground()
     }
 }

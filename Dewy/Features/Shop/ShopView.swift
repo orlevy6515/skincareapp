@@ -33,7 +33,7 @@ struct ShopView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
-                        Text("חנות K-beauty").font(.dewy(26, .semibold))
+                        Text("חנות K-beauty").font(Theme.display(32))
                         Spacer()
                         Button { showCart = true } label: {
                             Image(systemName: "bag").font(.dewy(20))
@@ -57,7 +57,7 @@ struct ShopView: View {
                         TextField("חיפוש מוצר, רכיב או מותג", text: $search)
                     }
                     .padding(.horizontal, 12).padding(.vertical, 10)
-                    .background(RoundedRectangle(cornerRadius: 14).fill(.white))
+                    .background(RoundedRectangle(cornerRadius: 14).fill(Theme.surface))
                     .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.track, lineWidth: 1))
 
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -108,7 +108,7 @@ struct ShopView: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
             }
-            .background(Theme.porcelain)
+            .dewyBackground()
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Product.self) { ProductDetailView(product: $0) }
             .sheet(isPresented: $showCart) { CartView() }
@@ -147,7 +147,7 @@ struct ProductCard: View {
                         Image(systemName: "plus").font(.dewy(13, .medium))
                             .foregroundStyle(.white)
                             .frame(width: 28, height: 28)
-                            .background(Circle().fill(Theme.ink))
+                            .background(Circle().fill(Theme.accentGradient))
                     }
                     .padding(6)
                     .accessibilityLabel("הוספה לסל")
@@ -161,7 +161,7 @@ struct ProductCard: View {
             }
         }
         .padding(8)
-        .background(RoundedRectangle(cornerRadius: Theme.radius).fill(.white))
+        .background(RoundedRectangle(cornerRadius: Theme.radius).fill(Theme.surface))
         .overlay(RoundedRectangle(cornerRadius: Theme.radius).stroke(Theme.line, lineWidth: Theme.hairline))
         .foregroundStyle(Theme.ink)
         .notRecommendedAlert($warning) { model.addToCart(product) }
@@ -204,7 +204,7 @@ struct ProductDetailView: View {
                     StarsView(rating: product.rating, size: 12)
                     Text("\(product.reviews) ביקורות").captionStyle()
                     Spacer()
-                    Text(shekels(product.price)).font(.dewy(22, .light)).monospacedDigit()
+                    Text(shekels(product.price)).font(Theme.headline(22)).monospacedDigit()
                 }
 
                 FlowLayout(spacing: 6) {
@@ -223,7 +223,7 @@ struct ProductDetailView: View {
                         .background(RoundedRectangle(cornerRadius: 12).fill(Theme.warm))
                 } else if !product.why.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
-                        Label("למה זה מתאים לך", systemImage: "sparkles").font(.dewy(14, .semibold))
+                        Label { Text("למה זה מתאים לך") } icon: { GlyphView(glyph: .sparkle, size: 18, accent: true) }.font(.dewy(14, .semibold))
                         Text(Recommender.reason(for: product, slot: product.category, q: model.quiz)).font(.dewy(15))
                     }
                     .foregroundStyle(Theme.sageText)
@@ -258,7 +258,7 @@ struct ProductDetailView: View {
             }
             .padding(16)
         }
-        .background(Theme.porcelain)
+        .dewyBackground()
         .navigationBarTitleDisplayMode(.inline)
         .notRecommendedAlert($warning) {
             model.addToCart(product)
@@ -332,7 +332,7 @@ struct CartView: View {
                     }
                 }
             }
-            .background(Theme.porcelain)
+            .dewyBackground()
             .navigationTitle("הסל שלי")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

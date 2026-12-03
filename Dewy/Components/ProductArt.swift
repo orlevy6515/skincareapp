@@ -16,46 +16,81 @@ struct BottleView: View {
             func r(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGRect {
                 CGRect(x: x * s, y: y * s, width: w * s, height: h * s)
             }
-            let highlight = Color.white.opacity(0.35)
-            let ink = Theme.ink
+            func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * s, y: y * s) }
+            let cap = Color(hex: 0x2A2438)
+            let capShine = GraphicsContext.Shading.linearGradient(
+                Gradient(colors: [Color(hex: 0x4A4160), cap, Color(hex: 0x15111E)]), startPoint: pt(0, 0), endPoint: pt(60, 0))
+
+            /// Fills a body in its colour, then shades it like a rounded bottle: light on the left, a little dark on the right,
+            /// a printed label band, and a thin gloss line.
+            func bottle(_ path: Path, label: CGRect?, shine: CGRect) {
+                ctx.fill(path, with: .color(color))
+                ctx.fill(path, with: .linearGradient(
+                    Gradient(stops: [.init(color: .white.opacity(0.35), location: 0), .init(color: .white.opacity(0), location: 0.45),
+                                     .init(color: .black.opacity(0.14), location: 1)]),
+                    startPoint: CGPoint(x: path.boundingRect.minX, y: 0), endPoint: CGPoint(x: path.boundingRect.maxX, y: 0)))
+                if let label {
+                    var inside = ctx
+                    inside.clip(to: path)
+                    inside.fill(Path(roundedRect: label, cornerRadius: 2 * s), with: .color(.white.opacity(0.82)))
+                    var lines = Path()
+                    lines.move(to: CGPoint(x: label.minX + label.width * 0.2, y: label.minY + label.height * 0.38))
+                    lines.addLine(to: CGPoint(x: label.maxX - label.width * 0.2, y: label.minY + label.height * 0.38))
+                    lines.move(to: CGPoint(x: label.minX + label.width * 0.3, y: label.minY + label.height * 0.66))
+                    lines.addLine(to: CGPoint(x: label.maxX - label.width * 0.3, y: label.minY + label.height * 0.66))
+                    inside.stroke(lines, with: .color(cap.opacity(0.45)), style: StrokeStyle(lineWidth: 1.6 * s, lineCap: .round))
+                }
+                ctx.fill(Path(roundedRect: shine, cornerRadius: shine.width / 2), with: .color(.white.opacity(0.55)))
+            }
+
             switch shape {
             case .dropper:
-                ctx.fill(Path(roundedRect: r(15, 24, 30, 40), cornerRadius: 9 * s), with: .color(color))
-                ctx.fill(Path(roundedRect: r(15, 24, 8, 40), cornerRadius: 4 * s), with: .color(highlight))
-                ctx.fill(Path(roundedRect: r(22, 12, 16, 13), cornerRadius: 3 * s), with: .color(ink))
-                ctx.fill(Path(ellipseIn: r(24, 5, 12, 10)), with: .color(ink))
+                bottle(Path(roundedRect: r(15, 24, 30, 40), cornerRadius: 9 * s), label: r(15, 38, 30, 14), shine: r(19, 28, 3, 20))
+                ctx.fill(Path(roundedRect: r(22, 13, 16, 12), cornerRadius: 3 * s), with: capShine)
+                ctx.fill(Path(ellipseIn: r(23.5, 3, 13, 12)), with: capShine)
+                ctx.fill(Path(ellipseIn: r(26, 5, 4, 4)), with: .color(.white.opacity(0.3)))
             case .tube:
                 var p = Path()
-                p.move(to: CGPoint(x: 18 * s, y: 8 * s))
-                p.addLine(to: CGPoint(x: 42 * s, y: 8 * s))
-                p.addLine(to: CGPoint(x: 39 * s, y: 54 * s))
-                p.addLine(to: CGPoint(x: 21 * s, y: 54 * s))
+                p.move(to: pt(16, 6))
+                p.addLine(to: pt(44, 6))
+                p.addLine(to: pt(40, 54))
+                p.addLine(to: pt(20, 54))
                 p.closeSubpath()
-                ctx.fill(p, with: .color(color))
-                ctx.fill(Path(roundedRect: r(22, 54, 16, 10), cornerRadius: 2 * s), with: .color(.white))
-                ctx.stroke(Path(roundedRect: r(22, 54, 16, 10), cornerRadius: 2 * s), with: .color(.black.opacity(0.08)))
+                bottle(p, label: r(16, 22, 28, 14), shine: r(21, 10, 3, 38))
+                ctx.fill(Path(roundedRect: r(15, 4, 30, 4), cornerRadius: 1 * s), with: .color(color.opacity(0.9)))
+                ctx.fill(Path(roundedRect: r(21, 54, 18, 11), cornerRadius: 2.5 * s), with: capShine)
             case .jar:
-                ctx.fill(Path(roundedRect: r(10, 30, 40, 32), cornerRadius: 10 * s), with: .color(color))
-                ctx.fill(Path(roundedRect: r(12, 22, 36, 11), cornerRadius: 4 * s), with: .color(.white))
-                ctx.stroke(Path(roundedRect: r(12, 22, 36, 11), cornerRadius: 4 * s), with: .color(.black.opacity(0.08)))
-                ctx.fill(Path(roundedRect: r(12, 34, 8, 24), cornerRadius: 4 * s), with: .color(highlight))
+                bottle(Path(roundedRect: r(9, 30, 42, 33), cornerRadius: 11 * s), label: r(9, 40, 42, 12), shine: r(14, 34, 3, 24))
+                ctx.fill(Path(roundedRect: r(11, 20, 38, 12), cornerRadius: 4 * s), with: capShine)
+                ctx.fill(Path(roundedRect: r(14, 22, 32, 2), cornerRadius: 1 * s), with: .color(.white.opacity(0.25)))
             case .pump:
-                ctx.fill(Path(roundedRect: r(14, 26, 32, 38), cornerRadius: 7 * s), with: .color(color))
-                ctx.fill(Path(r(24, 16, 12, 11)), with: .color(.white))
-                var p = Path()
-                p.move(to: CGPoint(x: 26 * s, y: 16 * s))
-                p.addLine(to: CGPoint(x: 26 * s, y: 10 * s))
-                p.addLine(to: CGPoint(x: 42 * s, y: 10 * s))
-                p.addLine(to: CGPoint(x: 42 * s, y: 14 * s))
-                ctx.stroke(p, with: .color(ink), lineWidth: 3 * s)
-                ctx.fill(Path(roundedRect: r(14, 26, 7, 38), cornerRadius: 3.5 * s), with: .color(highlight))
+                bottle(Path(roundedRect: r(13, 26, 34, 38), cornerRadius: 8 * s), label: r(13, 38, 34, 14), shine: r(17, 30, 3, 28))
+                ctx.fill(Path(roundedRect: r(22, 17, 16, 10), cornerRadius: 2 * s), with: capShine)
+                var nozzle = Path()
+                nozzle.move(to: pt(27, 17))
+                nozzle.addLine(to: pt(27, 10))
+                nozzle.addLine(to: pt(44, 10))
+                nozzle.addLine(to: pt(44, 14))
+                ctx.stroke(nozzle, with: .color(cap), style: StrokeStyle(lineWidth: 4 * s, lineCap: .round, lineJoin: .round))
             case .mask:
-                ctx.fill(Path(roundedRect: r(8, 10, 44, 52), cornerRadius: 6 * s), with: .color(color))
-                ctx.fill(Path(ellipseIn: r(19, 21, 22, 22)), with: .color(.white.opacity(0.6)))
-                ctx.fill(Path(roundedRect: r(8, 10, 44, 7), cornerRadius: 3 * s), with: .color(.white.opacity(0.4)))
+                let sachet = Path(roundedRect: r(8, 8, 44, 54), cornerRadius: 6 * s)
+                bottle(sachet, label: nil, shine: r(12, 14, 3, 40))
+                ctx.fill(Path(ellipseIn: r(18, 22, 24, 24)), with: .color(.white.opacity(0.65)))
+                ctx.fill(Path(ellipseIn: r(24.5, 30, 3, 3)), with: .color(cap.opacity(0.5)))
+                ctx.fill(Path(ellipseIn: r(32.5, 30, 3, 3)), with: .color(cap.opacity(0.5)))
+                var smile = Path()
+                smile.move(to: pt(26, 38)); smile.addQuadCurve(to: pt(34, 38), control: pt(30, 41))
+                ctx.stroke(smile, with: .color(cap.opacity(0.5)), style: StrokeStyle(lineWidth: 1.5 * s, lineCap: .round))
+                // Zigzag tear edge at the top.
+                var edge = Path()
+                edge.move(to: pt(8, 12))
+                for i in 0...10 { edge.addLine(to: pt(8 + CGFloat(i) * 4.4, i.isMultiple(of: 2) ? 8 : 11)) }
+                ctx.stroke(edge, with: .color(.white.opacity(0.5)), lineWidth: 1 * s)
             }
         }
         .frame(width: height * 60 / 69, height: height)
+        .shadow(color: .black.opacity(0.15), radius: height * 0.06, y: height * 0.04)
+        .environment(\.layoutDirection, .leftToRight)
         .accessibilityHidden(true)
     }
 }
@@ -67,15 +102,20 @@ struct ProductTile: View {
     var corner: CGFloat = 10
 
     var body: some View {
-        RoundedRectangle(cornerRadius: corner)
-            .fill(product.tint.opacity(0.55))
+        RoundedRectangle(cornerRadius: corner, style: .continuous)
+            .fill(LinearGradient(colors: [product.tint.opacity(0.35), product.tint.opacity(0.8)], startPoint: .top, endPoint: .bottom))
+            .overlay(
+                // A soft spotlight behind the product.
+                Circle().fill(RadialGradient(colors: [.white.opacity(0.7), .white.opacity(0)], center: .center, startRadius: 0, endRadius: size * 0.45))
+                    .frame(width: size * 0.9).offset(y: -size * 0.08)
+            )
             .frame(width: size, height: size)
             .overlay {
                 AssetPhoto(name: Photos.product(product.id)) {
                     BottleView(shape: product.shape, color: product.tint, height: size * 0.66)
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: corner))
+            .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
     }
 }
 

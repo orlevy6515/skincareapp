@@ -14,7 +14,7 @@ struct SuccessSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("מה השתפר?").font(.dewy(15, .semibold))
+                    Text("מה השתפר?").font(Theme.headline(19))
                     FlowLayout {
                         ForEach(options, id: \.self) { option in
                             ToggleChip(title: option, isOn: Binding(
@@ -24,20 +24,20 @@ struct SuccessSheet: View {
                         }
                     }
 
-                    Text("לפני ואחרי").font(.dewy(15, .semibold))
+                    Text("לפני ואחרי").font(Theme.headline(19))
                     HStack(spacing: 8) {
                         photo(title: "שבוע 0", redness: true)
                         photo(title: "היום", redness: false)
                     }
                     Text("תמונת \"היום\" צולמה בסריקה של אתמול").captionStyle()
 
-                    Text("כמה את מרוצה?").font(.dewy(15, .semibold))
+                    Text("כמה את מרוצה?").font(Theme.headline(19))
                     HStack(spacing: 6) {
                         ForEach(1...5, id: \.self) { i in
                             Button { stars = i } label: {
                                 Image(systemName: "star.fill")
                                     .font(.dewy(26))
-                                    .foregroundStyle(i <= stars ? Theme.ink : Color(hex: 0xD6D0CA))
+                                    .foregroundStyle(i <= stars ? Theme.ink : Theme.chipBorder)
                             }
                             .buttonStyle(.plain)
                         }
@@ -46,7 +46,7 @@ struct SuccessSheet: View {
 
                     TextField("הערה (לא חובה)", text: $note, axis: .vertical)
                         .padding(10)
-                        .background(RoundedRectangle(cornerRadius: 10).fill(.white))
+                        .background(RoundedRectangle(cornerRadius: 10).fill(Theme.surface))
                         .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.line, lineWidth: Theme.hairline))
 
                     Divider()
@@ -57,7 +57,7 @@ struct SuccessSheet: View {
                 }
                 .padding(20)
             }
-            .background(Theme.porcelain)
+            .dewyBackground()
             .navigationTitle("סימון הצלחה")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -80,7 +80,7 @@ struct SuccessSheet: View {
                 Text(title)
                     .font(.dewy(10))
                     .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(RoundedRectangle(cornerRadius: 6).fill(.white))
+                    .background(RoundedRectangle(cornerRadius: 6).fill(Theme.surface))
                     .padding(6)
             }
     }

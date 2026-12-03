@@ -30,14 +30,14 @@ struct ProfileView: View {
                     if model.packageState == .active { NextStageGateCard() }
 
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("ההתקדמות שלי").font(.dewy(15, .semibold))
+                        Text("ההתקדמות שלי").font(Theme.headline(19))
                         ProgressPhotos(face: Mock.me.face)
                         Text("תמונות פנים פרטיות כברירת מחדל. את בוחרת מה לפרסם.").captionStyle()
                     }
 
                     if !model.successes.isEmpty {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("ההצלחות שלי").font(.dewy(15, .semibold))
+                            Text("ההצלחות שלי").font(Theme.headline(19))
                             ForEach(model.successes) { s in
                                 HStack {
                                     Text(s.improvements.joined(separator: ", ")).font(.dewy(15))
@@ -79,7 +79,7 @@ struct ProfileView: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
             }
-            .background(Theme.porcelain)
+            .dewyBackground()
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $editing) { EditProfileSheet() }
         }
@@ -91,7 +91,15 @@ struct ProfileView: View {
 
     private func settingsRowLabel(_ title: String, icon: String, value: String?) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: icon).frame(width: 22).foregroundStyle(Theme.muted)
+            Group {
+                switch icon {
+                case "star": GlyphView(glyph: .star, size: 17, accent: true)
+                case "person.2": GlyphView(glyph: .heart, size: 16, accent: true)
+                default: Image(systemName: icon).font(.dewy(15)).foregroundStyle(Theme.sageText)
+                }
+            }
+            .frame(width: 32, height: 32)
+            .background(Circle().fill(Theme.sage))
             Text(title)
             Spacer()
             if let value { Text(value).captionStyle() }
@@ -163,7 +171,7 @@ struct ProfileHeader: View {
                 }
             }
             .padding(.top, -42)
-            Text(person.name).font(.dewy(20, .semibold))
+            Text(person.name).font(Theme.display(24))
             Text(verbatim: "@\(person.handle)").captionStyle()
             if let bio, isMe {
                 Text(bio).font(.dewy(14)).foregroundStyle(Theme.ink)
@@ -219,7 +227,7 @@ struct ProgressPhotos: View {
                     .overlay(alignment: .bottomTrailing) {
                         Text(day).font(.dewy(10))
                             .padding(.horizontal, 6).padding(.vertical, 1)
-                            .background(RoundedRectangle(cornerRadius: 8).fill(.white))
+                            .background(RoundedRectangle(cornerRadius: 8).fill(Theme.surface))
                             .padding(4)
                     }
             }
@@ -234,9 +242,9 @@ struct PublicProfileView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 ProfileHeader(person: person)
-                Text("ההתקדמות של \(person.name)").font(.dewy(15, .semibold))
+                Text("ההתקדמות של \(person.name)").font(Theme.headline(19))
                 ProgressPhotos(face: person.face)
-                Text("השגרה של \(person.name)").font(.dewy(15, .semibold))
+                Text("השגרה של \(person.name)").font(Theme.headline(19))
                 HStack {
                     HStack(spacing: -6) {
                         ForEach(Mock.evening.prefix(4)) { step in
@@ -256,7 +264,7 @@ struct PublicProfileView: View {
             }
             .padding(.horizontal, 16)
         }
-        .background(Theme.porcelain)
+        .dewyBackground()
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
     }
@@ -318,6 +326,15 @@ struct SettingsView: View {
                 if model.reminders.asked && !model.reminders.allowed {
                     Text("ההתראות כבויות בהגדרות של הטלפון. אפשר להפעיל אותן בהגדרות > Dewy > עדכונים.")
                 }
+            }
+            Section {
+                Picker("מצב לילה", selection: Binding(get: { model.nightMode }, set: { model.setNightMode($0) })) {
+                    ForEach(NightMode.allCases) { Text($0.title).tag($0) }
+                }
+            } header: {
+                Text("מראה")
+            } footer: {
+                Text("באוטומטי האפליקציה עוברת למראה לילה כהה בשעות הערב (19:00 עד 05:00) וכשפותחים את שגרת הערב.")
             }
             Section("פרופיל ציבורי") {
                 Toggle("להציג \"אני ביום X מתוך Y\"", isOn: Binding(

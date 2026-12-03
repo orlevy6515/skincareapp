@@ -18,19 +18,23 @@ struct HomeView: View {
                                  text: "עברו יותר מ־\(Rewards.pointsExpireAfterDays) ימים בלי פעילות. מהיום כל שגרה צוברת מחדש.")
                             .onTapGesture { model.expiredPoints = nil }
                     }
+                    scoreCard
+                        .riseIn(delay: 0.05)
                     todayCard
+                        .riseIn(delay: 0.12)
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("המפה שלי").font(.dewy(15, .semibold))
+                        Text("המפה שלי").font(Theme.headline(20))
                         StageMapView(stages: model.stages, currentWeek: model.currentWeek) { stage in
                             selectedStage = stage
                         }
                     }
+                    .riseIn(delay: 0.2)
                     LevelUpNudgeCard(checking: $toleranceCheck)
                     ReminderPromptCard()
                     Button {
                         showIrritation = true
                     } label: {
-                        Label("העור שלי מגיב", systemImage: "exclamationmark.circle")
+                        Label { Text("העור שלי מגיב") } icon: { GlyphView(glyph: .face, size: 20) }
                     }
                     .buttonStyle(.dewySecondary)
                 }
@@ -39,7 +43,7 @@ struct HomeView: View {
             }
             // Room for the tab bar, so the last button is never hidden behind it.
             .safeAreaPadding(.bottom, 80)
-            .background(Theme.porcelain)
+            .dewyBackground()
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Person.self) { person in
                 PublicProfileView(person: person)
@@ -80,7 +84,8 @@ struct HomeView: View {
                 .foregroundStyle(.white)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 7)
-                .background(Capsule().fill(LinearGradient(colors: [Theme.aurora[0], Theme.aurora[2]], startPoint: .leading, endPoint: .trailing)))
+                .background(Capsule().fill(Theme.accentGradient))
+                .shadow(color: Theme.accentColors[1].opacity(0.3), radius: 8, y: 4)
             }
             .buttonStyle(.plain)
         }
@@ -98,15 +103,60 @@ struct HomeView: View {
         }
     }
 
+    /// The hero card: the skin score as a filling ring on the brand gradient.
+    @ViewBuilder
+    private var scoreCard: some View {
+        if let latest = model.scans.last {
+            let gain = latest.skinScore - (model.scans.first?.skinScore ?? latest.skinScore)
+            Button { model.selectedTab = .profile } label: {
+                HStack(spacing: 16) {
+                    SkinScoreRing(score: latest.skinScore, size: 100, lineWidth: 10, onAccent: true, caption: "מתוך 100", delay: 0.4)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("ציון העור שלי").font(Theme.display(24))
+                        if gain > 0 {
+                            Text("+\(gain) מאז שהתחלת")
+                                .font(.dewy(13, .semibold))
+                                .padding(.horizontal, 10).padding(.vertical, 3)
+                                .background(Capsule().fill(.white.opacity(0.22)))
+                        }
+                        Text(model.nextStage == nil
+                             ? "הסריקה הבאה בסוף התוכנית"
+                             : "הסריקה הבאה בסוף שלב ה\(model.currentStage.name), בעוד \(model.daysLeft) ימים")
+                            .font(.dewy(12))
+                            .opacity(0.85)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(.white)
+                .padding(18)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: Theme.radius + 4, style: .continuous).fill(Theme.accentGradient)
+                        // Soft light spots, so the card has depth instead of a flat fill.
+                        Circle().fill(.white.opacity(0.18)).frame(width: 160).blur(radius: 30).offset(x: 120, y: -50)
+                        Circle().fill(Color(hex: 0xFFC2D6).opacity(0.35)).frame(width: 140).blur(radius: 34).offset(x: -110, y: 50)
+                        GlyphView(glyph: .sparkle, size: 54).foregroundStyle(.white.opacity(0.14)).offset(x: -130, y: -30)
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.radius + 4, style: .continuous))
+                }
+                .shadow(color: Theme.accentColors[1].opacity(0.35), radius: 20, y: 10)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("פותח את פרופיל העור")
+        }
+    }
+
     private var todayCard: some View {
         Button {
             model.selectedTab = .routine
         } label: {
             VStack(spacing: 12) {
             HStack(spacing: 12) {
-                ProgressRing(progress: Double(model.dayInStage) / Double(model.currentStage.plannedDays))
-                    .frame(width: 46, height: 46)
-                    .overlay(Text("\(model.dayInStage)").font(.dewy(15, .light)).monospacedDigit())
+                ProgressRing(progress: Double(model.dayInStage) / Double(model.currentStage.plannedDays), lineWidth: 5)
+                    .frame(width: 48, height: 48)
+                    .overlay(Text("\(model.dayInStage)").font(Theme.headline(16)).monospacedDigit())
                 VStack(alignment: .leading, spacing: 2) {
                     Text("היום: שגרת בוקר \(model.doneCount(for: .morning))/\(model.morning.count) · ערב \(model.doneCount(for: .evening))/\(model.evening.count)")
                         .font(.dewy(14, .semibold))
@@ -135,7 +185,7 @@ struct ProgressRing: View {
             Circle().stroke(Theme.track, lineWidth: lineWidth)
             Circle()
                 .trim(from: 0, to: min(1, max(0, progress)) * shown)
-                .stroke(AngularGradient(colors: Theme.aurora + [Theme.aurora[0]], center: .center),
+                .stroke(AngularGradient(colors: Theme.accentColors + [Theme.accentColors[0]], center: .center),
                         style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
         }
@@ -155,14 +205,16 @@ struct StageDetailSheet: View {
             Text(stage.goal)
             HStack {
                 Chip(title: "\(stage.weeks) שבועות · \(stage.plannedDays) ימים")
-                Chip(title: stage.reward.title, kind: .ai, systemImage: "gift")
+                Chip(title: stage.reward.title, kind: .ai, systemImage: "gift.fill")
             }
             switch stage.status {
             case .done(let stars):
                 HStack { Text("הושלם"); StarsView(rating: stars, size: 13) }
                 if let scan = model.scans.last(where: { $0.stageID == stage.id }) {
-                    Label("ציון עור בסוף השלב: \(scan.skinScore)", systemImage: "sparkles")
-                        .font(.dewy(13, .medium)).foregroundStyle(Theme.sageText)
+                    HStack(spacing: 10) {
+                        SkinScoreRing(score: scan.skinScore, size: 54, lineWidth: 6, caption: nil)
+                        Text("ציון עור בסוף השלב").font(.dewy(13, .medium)).foregroundStyle(Theme.sageText)
+                    }
                 }
                 routineSection
             case .current:
@@ -178,7 +230,7 @@ struct StageDetailSheet: View {
         .padding(24)
         .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(Theme.porcelain)
+        .dewyBackground()
     }
 
     /// The routine of this stage: morning and evening, with what carried on to the next stage.
@@ -191,17 +243,17 @@ struct StageDetailSheet: View {
             Text(isCurrent ? "השגרה שלי עכשיו" : "השגרה שלי בשלב הזה")
                 .font(.dewy(17, .semibold))
                 .padding(.top, 6)
-            routineList("בוקר", icon: "sun.max", steps: routine.morning, carriedOn: isCurrent ? [] : carriedOn)
-            routineList("ערב", icon: "moon", steps: routine.evening, carriedOn: isCurrent ? [] : carriedOn)
+            routineList("בוקר", glyph: .sun, steps: routine.morning, carriedOn: isCurrent ? [] : carriedOn)
+            routineList("ערב", glyph: .moon, steps: routine.evening, carriedOn: isCurrent ? [] : carriedOn)
             if !isCurrent && !carriedOn.isEmpty, let nextStage {
                 Text("\"ממשיך הלאה\": המוצר נשאר איתך גם בשלב ה\(nextStage.name).").captionStyle()
             }
         }
     }
 
-    private func routineList(_ title: String, icon: String, steps: [RoutineStep], carriedOn: Set<String>) -> some View {
+    private func routineList(_ title: String, glyph: Glyph, steps: [RoutineStep], carriedOn: Set<String>) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label(title, systemImage: icon).font(.dewy(14, .semibold))
+            Label { Text(title) } icon: { GlyphView(glyph: glyph, size: 18, accent: true) }.font(.dewy(14, .semibold))
             ForEach(steps) { step in
                 HStack(spacing: 10) {
                     ProductTile(product: step.product, size: 40)
@@ -260,7 +312,7 @@ struct IrritationSheet: View {
                 .buttonStyle(.dewyPrimary)
             }
             .padding(20)
-            .background(Theme.porcelain)
+            .dewyBackground()
             .navigationTitle("העור שלי מגיב")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

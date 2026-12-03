@@ -8,13 +8,12 @@ struct StreakBadge: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Image(systemName: "flame.fill")
-                .foregroundStyle(LinearGradient(colors: [Theme.rose, Theme.aurora[1]], startPoint: .bottom, endPoint: .top))
-            Text("\(days)").font(.dewy(15, .medium)).monospacedDigit()
+            GlyphView(glyph: .flame, size: 18, accent: true)
+            Text("\(days)").font(Theme.headline(16)).monospacedDigit()
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
-        .background(Capsule().fill(Theme.card))
+        .surfaceCard(corner: 20)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(days) ימים ברצף")
     }
@@ -39,10 +38,11 @@ struct WeekStrip: View {
                         Circle().stroke(Theme.track, lineWidth: 3)
                         Circle()
                             .trim(from: 0, to: day.log?.share ?? 0)
-                            .stroke(Theme.iris, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                            .stroke(Theme.accentGradient, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                             .rotationEffect(.degrees(-90))
                         if day.log?.isFull == true {
-                            Image(systemName: "checkmark").font(.dewy(9, .bold)).foregroundStyle(Theme.iris)
+                            Circle().fill(Theme.accentGradient).padding(1)
+                            GlyphView(glyph: .check, size: 13, weight: 3.2).foregroundStyle(.white)
                         }
                     }
                     .frame(width: 24, height: 24)
@@ -66,8 +66,8 @@ struct GuruCard: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             ZStack {
-                Circle().fill(LinearGradient(colors: [Theme.aurora[0], Theme.aurora[2]], startPoint: .topLeading, endPoint: .bottomTrailing))
-                Image(systemName: "sparkles").font(.dewy(15)).foregroundStyle(.white)
+                Circle().fill(Theme.accentGradient)
+                GlyphView(glyph: .sparkle, size: 19).foregroundStyle(.white)
             }
             .frame(width: 34, height: 34)
             VStack(alignment: .leading, spacing: 4) {
@@ -140,7 +140,7 @@ struct NextStageGateCard: View {
                 Button {
                     withAnimation(.snappy) { showWhy.toggle() }
                 } label: {
-                    Label(showWhy ? "הסתרה" : "למה חייבים את הסדר?", systemImage: "sparkles")
+                    Label { Text(showWhy ? "הסתרה" : "למה חייבים את הסדר?") } icon: { GlyphView(glyph: .sparkle, size: 16, accent: true) }
                         .font(.dewy(13, .medium))
                 }
                 .buttonStyle(.plain)
@@ -188,8 +188,9 @@ struct ActiveLaddersCard: View {
         let items = model.activeLadders
         if !items.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Text("החומרים הפעילים שלי").font(.dewy(15, .semibold))
+                HStack(spacing: 8) {
+                    GlyphView(glyph: .flask, size: 22, accent: true).foregroundStyle(Theme.iris)
+                    Text("החומרים הפעילים שלי").font(Theme.headline(19))
                     Spacer()
                     Text("עולים רמה רק כשהעור רגוע").captionStyle()
                 }
@@ -280,7 +281,7 @@ struct ToleranceCheckSheet: View {
                 }
                 .padding(20)
             }
-            .background(Theme.porcelain)
+            .dewyBackground()
             .navigationTitle("בדיקת סבילות")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -356,7 +357,7 @@ struct ReorderCard: View {
         } else if !list.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Label(title, systemImage: "bell.badge").font(.dewy(15, .semibold))
+                    Label { Text(title) } icon: { GlyphView(glyph: .bell, size: 20, accent: true) }.font(Theme.headline(18))
                     Spacer()
                     Text("לפי קצב השימוש שלך").captionStyle()
                 }
@@ -374,7 +375,7 @@ struct ReorderCard: View {
                         .font(.dewy(12, .medium))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 10).padding(.vertical, 6)
-                        .background(Capsule().fill(inCart(supply.product) ? Theme.sageDeep : Theme.ink))
+                        .background(Capsule().fill(inCart(supply.product) ? Theme.sageDeep : Theme.iris))
                         .disabled(inCart(supply.product))
                     }
                 }
@@ -394,7 +395,7 @@ struct ReminderPromptCard: View {
     var body: some View {
         if !model.reminders.asked {
             VStack(alignment: .leading, spacing: 8) {
-                Label("תזכורת לבוקר ולערב?", systemImage: "bell").font(.dewy(15, .semibold))
+                Label { Text("תזכורת לבוקר ולערב?") } icon: { GlyphView(glyph: .bell, size: 20, accent: true) }.font(Theme.headline(18))
                 Text("שגרה עובדת רק כשהיא קבועה. נזכיר ב־8:00 וב־21:30, ואפשר לשנות בהגדרות.")
                     .font(.dewy(13)).foregroundStyle(Theme.muted)
                 HStack(spacing: 8) {
@@ -432,7 +433,7 @@ struct RewardsView: View {
                         .foregroundStyle(model.daysSinceActive >= Rewards.warnAfterDays ? Theme.rose : Theme.muted)
                 }
 
-                Text("ההטבות גדלות בכל שלב").font(.dewy(16, .semibold)).padding(.top, 6)
+                Text("ההטבות גדלות בכל שלב").font(Theme.headline(19)).padding(.top, 6)
                 VStack(spacing: 0) {
                     ForEach(Array(model.stages.enumerated()), id: \.element.id) { i, stage in
                         rewardRow(stage, isCurrent: i == model.currentStageIndex)
@@ -441,7 +442,7 @@ struct RewardsView: View {
                 }
                 .dewyCard(padding: 4)
 
-                Text("איך צוברים").font(.dewy(16, .semibold)).padding(.top, 6)
+                Text("איך צוברים").font(Theme.headline(19)).padding(.top, 6)
                 VStack(alignment: .leading, spacing: 8) {
                     earnRow("checkmark.circle", "שגרת בוקר או ערב שלמה", "+\(Rewards.pointsPerRoutine)")
                     earnRow("star", "שבוע מושלם (7 ימים, בוקר וערב)", "+\(Rewards.pointsPerfectWeek)")
@@ -451,7 +452,7 @@ struct RewardsView: View {
                 .dewyCard()
 
                 if !model.perfectWeeks.isEmpty {
-                    Text("תגים").font(.dewy(16, .semibold)).padding(.top, 6)
+                    Text("תגים").font(Theme.headline(19)).padding(.top, 6)
                     HStack(spacing: 10) {
                         PerfectWeekBadge(size: 56)
                         Text("שבוע מושלם × \(model.perfectWeeks.count)").font(.dewy(15, .medium))
@@ -460,7 +461,7 @@ struct RewardsView: View {
             }
             .padding(16)
         }
-        .background(Theme.porcelain)
+        .dewyBackground()
         .navigationTitle("נקודות והטבות")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
@@ -529,7 +530,7 @@ struct PerfectWeekSheet: View {
             Button("תודה") { dismiss() }.buttonStyle(.dewyPrimary)
         }
         .padding(24)
-        .background(Theme.porcelain)
+        .dewyBackground()
         .onAppear { withAnimation(.spring(response: 0.6, dampingFraction: 0.6)) { shown = true } }
     }
 }
@@ -549,7 +550,7 @@ struct StageShareCard: View {
             AuroraBackground(animated: false)
             VStack(spacing: 14) {
                 DewyWordmark(size: 40, color: .white, written: 1)
-                Text("סיימתי את שלב ה\(stage.name)").font(.dewy(30, .medium)).foregroundStyle(.white)
+                Text("סיימתי את שלב ה\(stage.name)").font(Theme.display(34)).foregroundStyle(.white)
                 Text("\(days) ימים · \(adherence)% התמדה").font(.dewy(18)).foregroundStyle(.white.opacity(0.9))
                 Text("שלב \(stageNumber) מתוך \(stageCount)").font(.dewy(15)).foregroundStyle(.white.opacity(0.8))
             }
@@ -593,7 +594,7 @@ struct SkinProfileCard: View {
         let quiz = model.quiz
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text("פרופיל העור שלי").font(.dewy(15, .semibold))
+                Text("פרופיל העור שלי").font(Theme.headline(19))
                 Spacer()
                 Text(model.profileUpdatedAt.map { "עודכן \(Self.dateFormatter.string(from: $0))" } ?? "נתוני הדגמה").captionStyle()
             }
@@ -627,11 +628,17 @@ struct SkinProfileCard: View {
 
             if let last = model.scans.last, let first = model.scans.first {
                 let gain = last.skinScore - first.skinScore
-                Label(model.scans.count > 1 && gain != 0
-                      ? "ציון עור \(last.skinScore) · \(gain > 0 ? "עלה" : "ירד") ב־\(abs(gain)) מאז הסריקה הראשונה"
-                      : "ציון עור \(last.skinScore) · לפי הסריקה האחרונה",
-                      systemImage: "camera.viewfinder")
-                    .font(.dewy(12)).foregroundStyle(Theme.muted)
+                HStack(spacing: 12) {
+                    SkinScoreRing(score: last.skinScore, size: 62, lineWidth: 7, caption: nil)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("ציון העור שלי").font(Theme.headline(15))
+                        Text(model.scans.count > 1 && gain != 0
+                             ? "\(gain > 0 ? "עלה" : "ירד") ב־\(abs(gain)) מאז הסריקה הראשונה"
+                             : "לפי הסריקה האחרונה")
+                            .font(.dewy(12)).foregroundStyle(gain > 0 ? Theme.sageText : Theme.muted)
+                    }
+                }
+                .padding(.top, 2)
             }
         }
         .dewyCard()
@@ -666,29 +673,46 @@ struct SkinScoreCard: View {
         VStack(spacing: 10) {
             Text(gain > 0 ? "ציון העור שלך עלה!" : gain == 0 ? "ציון העור שלך יציב" : "ציון העור שלך")
                 .font(.dewy(16, .semibold))
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("\(shown ?? before.skinScore)")
-                    .font(Theme.display(54))
-                    .contentTransition(.numericText(value: Double(shown ?? before.skinScore)))
+            // The score fills a ring as it counts up.
+            ZStack {
+                Circle().stroke(Theme.track, lineWidth: 12)
+                Circle()
+                    .trim(from: 0, to: Double(shown ?? before.skinScore) / 100)
+                    .stroke(AngularGradient(colors: Theme.accentColors + [Theme.accentColors[0]], center: .center),
+                            style: StrokeStyle(lineWidth: 12, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .shadow(color: Theme.accentColors[1].opacity(0.35), radius: 6)
+                VStack(spacing: -4) {
+                    Text("\(shown ?? before.skinScore)")
+                        .font(Theme.display(50))
+                        .contentTransition(.numericText(value: Double(shown ?? before.skinScore)))
+                    Text("מתוך 100").font(.dewy(11)).foregroundStyle(Theme.muted)
+                }
+            }
+            .frame(width: 150, height: 150)
+            .overlay(alignment: .topTrailing) {
                 if gain > 0 {
                     Text("+\(gain)")
-                        .font(.dewy(15, .bold))
+                        .font(Theme.headline(16))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 10).padding(.vertical, 4)
-                        .background(Capsule().fill(Theme.iris))
+                        .background(Capsule().fill(Theme.accentGradient))
+                        .shadow(color: Theme.accentColors[2].opacity(0.4), radius: 8, y: 4)
                         .scaleEffect(celebrate ? 1 : 0.4)
                         .opacity(celebrate ? 1 : 0)
+                        .offset(x: 18, y: -4)
                 }
             }
             .monospacedDigit()
             .environment(\.layoutDirection, .leftToRight)
+            .padding(.vertical, 4)
 
             Text(message(sinceStart: sinceStart))
                 .font(.dewy(13))
                 .foregroundStyle(Theme.muted)
                 .multilineTextAlignment(.center)
             if gain > 0, let best {
-                Label("השיפור הכי גדול: \(best.sign.title)", systemImage: "sparkles")
+                Label { Text("השיפור הכי גדול: \(best.sign.title)") } icon: { GlyphView(glyph: .sparkle, size: 16, accent: true) }
                     .font(.dewy(12, .medium))
                     .foregroundStyle(Theme.sageText)
             }
@@ -794,7 +818,7 @@ struct LevelUpNudgeCard: View {
     private func celebration(_ family: ActiveFamily, _ level: Int) -> some View {
         let now = family.level(level)
         return VStack(alignment: .leading, spacing: 8) {
-            Label("עלית לרמה \(level) ב\(family.title)!", systemImage: "sparkles")
+            Label { Text("עלית לרמה \(level) ב\(family.title)!") } icon: { GlyphView(glyph: .sparkle, size: 18, accent: true) }
                 .font(.dewy(16, .semibold)).foregroundStyle(Theme.iris)
             Text("+\(Rewards.pointsLevelUp) נקודות. מעכשיו: \(now.strength), \(now.frequency). אם המוצר מתחלף, נציע אותו בחבילה הבאה או בחנות. שום דבר לא נשלח בלי שתבחרי. אם העור מגיב חזק, נרד רמה בלי בעיה.")
                 .font(.dewy(13))

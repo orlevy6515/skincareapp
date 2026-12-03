@@ -65,20 +65,23 @@ private struct WelcomeScreen: View {
                     DewyWordmark(size: 44, color: .white)
                         .frame(width: 132, height: 132)
                 }
-                Text("טיפוח קוריאני\nשנבנה סביב העור שלך")
-                    .font(.dewy(22))
+                Text("טיפוח קוריאני\nשנבנה סביב\nהעור שלך")
+                    .font(Theme.display(40))
+                    .lineSpacing(-6)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.white)
-                VStack(alignment: .leading, spacing: 10) {
-                    row("person.crop.circle.badge.plus", "יוצרים חשבון בחצי דקה")
-                    row("viewfinder", "סריקת פנים ושאלון קצר")
-                    row("map", "מקבלים תוכנית בשלבים, שמתעדכנת עם העור")
+                    .shadow(color: Color(hex: 0x3A1D99).opacity(0.3), radius: 12, y: 6)
+                VStack(alignment: .leading, spacing: 12) {
+                    row(.person, "יוצרים חשבון בחצי דקה")
+                    row(.scan, "סריקת פנים ושאלון קצר")
+                    row(.drop, "מקבלים תוכנית בשלבים, שמתעדכנת עם העור")
                 }
                 .padding(16)
-                .background(RoundedRectangle(cornerRadius: 20).fill(.white.opacity(0.16)))
+                .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.white.opacity(0.16)))
+                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(.white.opacity(0.3), lineWidth: 1))
                 Spacer()
                 Button("יצירת חשבון", action: onStart)
-                    .buttonStyle(.dewyPrimary)
+                    .buttonStyle(.dewyGlass)
                 Text("גרסת הדגמה. הנתונים נשמרים רק בטלפון.")
                     .font(.dewy(12)).foregroundStyle(.white.opacity(0.85))
             }
@@ -89,10 +92,12 @@ private struct WelcomeScreen: View {
         .onAppear { withAnimation(.easeOut(duration: 0.5)) { shown = true } }
     }
 
-    private func row(_ icon: String, _ text: String) -> some View {
+    private func row(_ glyph: Glyph, _ text: String) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: icon).font(.dewy(16)).frame(width: 28)
-            Text(text).font(.dewy(15))
+            GlyphView(glyph: glyph, size: 22)
+                .frame(width: 36, height: 36)
+                .background(Circle().fill(.white.opacity(0.2)))
+            Text(text).font(.dewy(15, .medium))
             Spacer(minLength: 0)
         }
         .foregroundStyle(.white)
@@ -185,7 +190,7 @@ private struct CreateAccountScreen: View {
             .padding(16)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(Theme.porcelain)
+        .dewyBackground()
         .navigationTitle("שלב 1 מתוך 2")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -204,7 +209,7 @@ private struct CreateAccountScreen: View {
             content()
                 .font(.dewy(16))
                 .padding(12)
-                .background(RoundedRectangle(cornerRadius: 12).fill(.white))
+                .background(RoundedRectangle(cornerRadius: 12).fill(Theme.surface))
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(error == nil ? Theme.line : Theme.rose, lineWidth: 1))
             if let error {
                 Text(error).font(.dewy(12)).foregroundStyle(Theme.rose)
@@ -224,9 +229,8 @@ private struct AccountReadyScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(spacing: 10) {
-                    Image(systemName: "checkmark.seal.fill")
-                        .font(.dewy(54))
-                        .foregroundStyle(Theme.iris)
+                    GlyphBadge(glyph: .check, size: 84, filled: true)
+                        .shadow(color: Theme.accentColors[1].opacity(0.4), radius: 16, y: 8)
                     Text("החשבון של \(model.me.name) מוכן")
                         .font(Theme.display(28))
                         .multilineTextAlignment(.center)
@@ -236,15 +240,15 @@ private struct AccountReadyScreen: View {
                 .padding(.top, 40)
 
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("מה כבר יש בחשבון").font(.dewy(15, .semibold))
-                    row("drop", "סוג עור", "עור \(quiz.effectiveSkinType)\(quiz.sensitivityText.map { " · \($0)" } ?? "")")
+                    Text("מה כבר יש בחשבון").font(Theme.headline(19))
+                    row(.drop, "סוג עור", "עור \(quiz.effectiveSkinType)\(quiz.sensitivityText.map { " · \($0)" } ?? "")")
                     if !quiz.ranking.isEmpty {
-                        row("list.number", "על מה עובדים", quiz.ranking.map(\.rawValue).joined(separator: " ← "))
+                        row(.face, "על מה עובדים", quiz.ranking.map(\.rawValue).joined(separator: " ← "))
                     }
                     if let score = model.scans.last?.skinScore {
-                        row("sparkles", "ציון עור", "\(score)")
+                        row(.sparkle, "ציון עור", "\(score)")
                     }
-                    row("map", "התוכנית", model.purchasedAt != nil
+                    row(.gift, "התוכנית", model.purchasedAt != nil
                         ? "שלב 1 · \(model.currentStage.name), החבילה בדרך"
                         : "\(model.stages.count) שלבים. אפשר לרכוש מלשונית הסריקה")
                 }
@@ -255,12 +259,12 @@ private struct AccountReadyScreen: View {
             }
             .padding(16)
         }
-        .background(Theme.porcelain)
+        .dewyBackground()
     }
 
-    private func row(_ icon: String, _ title: String, _ value: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Image(systemName: icon).foregroundStyle(Theme.iris).frame(width: 22)
+    private func row(_ glyph: Glyph, _ title: String, _ value: String) -> some View {
+        HStack(alignment: .center, spacing: 10) {
+            GlyphView(glyph: glyph, size: 20, accent: true).foregroundStyle(Theme.iris).frame(width: 24)
             Text(title).font(.dewy(14)).foregroundStyle(Theme.muted)
             Spacer(minLength: 8)
             Text(value).font(.dewy(14, .medium)).multilineTextAlignment(.trailing)

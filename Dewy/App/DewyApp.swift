@@ -14,8 +14,11 @@ struct DewyApp: App {
         // The tab bar ignores UITabBarItem appearance on iOS 15+, so set its own appearance too.
         let tabs = UITabBarAppearance()
         tabs.configureWithDefaultBackground()
+        tabs.shadowColor = .clear
         for layout in [tabs.stackedLayoutAppearance, tabs.inlineLayoutAppearance, tabs.compactInlineLayoutAppearance] {
             layout.normal.titleTextAttributes = [.font: DewyFonts.uiFont(10, .medium)]
+            layout.normal.iconColor = UIColor(Theme.muted)
+            layout.normal.titleTextAttributes[.foregroundColor] = UIColor(Theme.muted)
             layout.selected.titleTextAttributes = [.font: DewyFonts.uiFont(10, .semibold), .foregroundColor: UIColor(Theme.iris)]
             layout.selected.iconColor = UIColor(Theme.iris)
         }
@@ -27,12 +30,15 @@ struct DewyApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
-                .environment(model)
-                // The app is Hebrew-first and right-to-left, whatever the device language is.
-                .environment(\.locale, Locale(identifier: "he_IL"))
-                .environment(\.layoutDirection, .rightToLeft)
-                .preferredColorScheme(.light)
+            // Checked every minute, so the night mood comes on by itself in the evening.
+            TimelineView(.everyMinute) { context in
+                RootView()
+                    .environment(model)
+                    // The app is Hebrew-first and right-to-left, whatever the device language is.
+                    .environment(\.locale, Locale(identifier: "he_IL"))
+                    .environment(\.layoutDirection, .rightToLeft)
+                    .preferredColorScheme(model.isNight(at: context.date) ? .dark : .light)
+            }
                 .tint(Theme.iris)
                 .font(.dewy(16))
                 // A new day moves the stage counter and clears today's ticks.
@@ -79,23 +85,34 @@ struct MainTabView: View {
         @Bindable var model = model
         TabView(selection: $model.selectedTab) {
             HomeView()
-                .tabItem { Label("בית", systemImage: "house") }
+                .tabItem { tab("בית", .home) }
                 .tag(AppTab.home)
             MyRoutineView()
-                .tabItem { Label("שגרה", systemImage: "drop") }
+                .tabItem { tab("שגרה", .drop) }
                 .tag(AppTab.routine)
             ScanFlowView()
-                .tabItem { Label("סריקה", systemImage: "viewfinder") }
+                .tabItem { tab("סריקה", .scan) }
                 .tag(AppTab.scan)
             ShopView()
-                .tabItem { Label("חנות", systemImage: "bag") }
+                .tabItem { tab("חנות", .bag) }
                 .badge(model.cartCount)
                 .tag(AppTab.shop)
             ProfileView()
-                .tabItem { Label("פרופיל", systemImage: "person") }
+                .tabItem { tab("פרופיל", .person) }
                 .tag(AppTab.profile)
         }
+        .sensoryFeedback(.selection, trigger: model.selectedTab)
+        // A full day of routine ends in confetti, wherever it was ticked.
+        .confetti(trigger: model.dayCompletedCelebration)
     }
+
+    private func tab(_ title: String, _ glyph: Glyph) -> some View {
+        Label { Text(title) } icon: { Image(uiImage: Self.icons[glyph] ?? UIImage()) }
+    }
+
+    /// The custom tab icons, rendered once.
+    @MainActor private static let icons: [Glyph: UIImage] = Dictionary(
+        uniqueKeysWithValues: [Glyph.home, .drop, .scan, .bag, .person].map { ($0, $0.tabImage()) })
 }
 
 struct SplashView: View {

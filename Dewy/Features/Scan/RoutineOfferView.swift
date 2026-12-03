@@ -51,7 +51,7 @@ struct RoutineOfferView: View {
                 if let stage {
                     Text("שלב \(stage.id) · \(stage.name) · \(stage.weeks) שבועות").captionStyle()
                 }
-                Text("השגרה המומלצת לך").font(.dewy(26, .semibold))
+                Text("השגרה המומלצת לך").font(Theme.display(32))
 
                 if let stage {
                     Label(stage.goal + " " + basis, systemImage: "sparkles")
@@ -114,7 +114,7 @@ struct RoutineOfferView: View {
             }
             .padding(16)
         }
-        .background(Theme.porcelain)
+        .dewyBackground()
         .navigationTitle("התוכנית שלך")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
@@ -253,7 +253,7 @@ struct CheckoutSheet: View {
             }
         }
         .padding(24)
-        .background(Theme.porcelain)
+        .dewyBackground()
     }
 
     private func row(_ a: String, _ b: String) -> some View {

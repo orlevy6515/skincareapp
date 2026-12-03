@@ -37,13 +37,12 @@ struct ScanIntroView: View {
                     AuroraBackground()
                     VStack(alignment: .leading, spacing: 10) {
                         GlassTile(corner: 22) {
-                            Image(systemName: "viewfinder")
-                                .font(.dewy(30, .light))
+                            GlyphView(glyph: .scan, size: 40, weight: 1.6)
                                 .foregroundStyle(.white)
                                 .frame(width: 72, height: 72)
                         }
                         Spacer()
-                        Text("סריקת עור חכמה").font(Theme.display(34)).foregroundStyle(.white)
+                        Text("סריקת עור\nחכמה").font(Theme.display(44)).lineSpacing(-8).foregroundStyle(.white)
                         Text("30 שניות · חינם · התמונה נשארת בטלפון").font(.dewy(15)).foregroundStyle(.white.opacity(0.9))
                     }
                     .padding(22)
@@ -54,9 +53,9 @@ struct ScanIntroView: View {
                 .riseIn()
 
                 VStack(alignment: .leading, spacing: 10) {
-                    bullet("sparkles", "ניתוח לפי אזורי הפנים: ברק, אדמומיות, פצעונים, כתמים, מרקם ועיגולים")
-                    bullet("list.bullet.clipboard", "שאלון קצר שכבר ממולא לפי הסריקה. את רק מאשרת או מתקנת")
-                    bullet("drop", "מקבלים שגרה בשלבים, עם הסבר לכל מוצר")
+                    bullet(.face, "ניתוח לפי אזורי הפנים: ברק, אדמומיות, פצעונים, כתמים, מרקם ועיגולים")
+                    bullet(.sparkle, "שאלון קצר שכבר ממולא לפי הסריקה. את רק מאשרת או מתקנת")
+                    bullet(.serum, "מקבלים שגרה בשלבים, עם הסבר לכל מוצר")
                 }
 
                 Button(model.hasScanned ? "סריקה חדשה" : "להתחיל") {
@@ -76,17 +75,13 @@ struct ScanIntroView: View {
             }
             .padding(.horizontal, 16)
         }
-        .background(Theme.porcelain)
+        .dewyBackground()
         .toolbar(.hidden, for: .navigationBar)
     }
 
-    private func bullet(_ icon: String, _ text: String) -> some View {
+    private func bullet(_ glyph: Glyph, _ text: String) -> some View {
         HStack(alignment: .center, spacing: 12) {
-            Image(systemName: icon)
-                .font(.dewy(15))
-                .foregroundStyle(Theme.iris)
-                .frame(width: 36, height: 36)
-                .background(Circle().fill(Theme.sage))
+            GlyphBadge(glyph: glyph, size: 40)
             Text(text).font(.dewy(15))
             Spacer(minLength: 0)
         }
@@ -108,10 +103,10 @@ struct ConsentView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text("לפני שמתחילים").font(.dewy(17, .semibold))
+                Text("לפני שמתחילים").font(Theme.headline(19))
                 Text("הניתוח נעשה על ידי בינה מלאכותית ונועד להמלצות טיפוח קוסמטיות בלבד. הוא אינו אבחנה רפואית ואינו מחליף רופא עור. ניתוח AI עלול להיות לא מדויק. אם את בהריון או מניקה, יש לך מצב עור מאובחן, או תגובה חזקה שנמשכת יותר משבוע, פני לרופא/ה או לרוקח/ת.")
                     .font(.dewy(13))
-                    .foregroundStyle(Color(hex: 0x5A5550))
+                    .foregroundStyle(Theme.muted)
                     .dewyCard()
 
                 CheckRow(isOn: $notMedical, text: "קראתי והבנתי שהניתוח אינו ייעוץ רפואי, ושהחברה אינה נושאת באחריות לתוצאות רפואיות של השימוש בהמלצות.")
@@ -138,7 +133,7 @@ struct ConsentView: View {
             }
             .padding(16)
         }
-        .background(Theme.porcelain)
+        .dewyBackground()
         .navigationTitle("סריקת עור")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -152,7 +147,7 @@ struct CheckRow: View {
         Button { isOn.toggle() } label: {
             HStack(alignment: .top, spacing: 10) {
                 RoundedRectangle(cornerRadius: 7)
-                    .fill(isOn ? Theme.iris : .white)
+                    .fill(isOn ? Theme.iris : Theme.surface)
                     .overlay(RoundedRectangle(cornerRadius: 7).stroke(isOn ? Theme.ink : Theme.chipBorder, lineWidth: 1.5))
                     .overlay {
                         if isOn { Image(systemName: "checkmark").font(.dewy(12, .bold)).foregroundStyle(.white) }
@@ -266,7 +261,7 @@ struct CaptureView: View {
             .disabled(analyzing)
         }
         .padding(16)
-        .background(Theme.porcelain)
+        .dewyBackground()
         .navigationTitle("צילום סלפי")
         .navigationBarTitleDisplayMode(.inline)
         .task { await camera.start() }
@@ -416,7 +411,7 @@ struct AnalysisView: View {
                 }
 
                 HStack(spacing: 12) {
-                    Text("\(analysis?.skinScore ?? model.scans.last?.skinScore ?? 77)").font(.dewy(44, .ultraLight))
+                    Text("\(analysis?.skinScore ?? model.scans.last?.skinScore ?? 77)").font(Theme.display(52))
                     VStack(alignment: .leading) {
                         Text("ציון עור").font(.dewy(15, .semibold))
                         Text(analysis.map { "נראה כמו עור \($0.suggestedSkinType)" } ?? "תוצאת הדגמה: עור מעורב, רגישות קלה").captionStyle()
@@ -449,7 +444,7 @@ struct AnalysisView: View {
             }
             .padding(16)
         }
-        .background(Theme.porcelain)
+        .dewyBackground()
         .navigationTitle("ניתוח העור")
         .navigationBarTitleDisplayMode(.inline)
     }

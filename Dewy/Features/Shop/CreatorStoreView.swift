@@ -51,7 +51,7 @@ struct CreatorStoreView: View {
                     }
                     .font(.dewy(13)).foregroundStyle(.white)
                     .padding(.horizontal, 12).padding(.vertical, 6)
-                    .background(Capsule().fill(Theme.ink))
+                    .background(Capsule().fill(Theme.accentGradient))
                 }
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.muted, style: StrokeStyle(lineWidth: 0.5, dash: [4, 3])))
@@ -74,7 +74,7 @@ struct CreatorStoreView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(product.brand).captionStyle()
                             Text(product.name).font(.dewy(14, .semibold))
-                            Text("״\(note)״").font(.dewy(12)).foregroundStyle(Color(hex: 0x5A5550))
+                            Text("״\(note)״").font(.dewy(12)).foregroundStyle(Theme.muted)
                             HStack {
                                 Text(shekels(product.price)).font(.dewy(14, .medium)).monospacedDigit()
                                 if let fit = Recommender.fit(product, model.quiz) {
@@ -100,7 +100,7 @@ struct CreatorStoreView: View {
             }
             .padding(16)
         }
-        .background(Theme.porcelain)
+        .dewyBackground()
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
     }

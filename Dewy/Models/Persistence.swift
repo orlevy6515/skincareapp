@@ -45,6 +45,7 @@ struct SavedState: Codable {
     var profileBio: String?
     var hasAccount: Bool?
     var accountEmail: String?
+    var nightMode: NightMode?
 }
 
 struct QuizSnapshot: Codable {

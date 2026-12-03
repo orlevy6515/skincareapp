@@ -17,7 +17,10 @@ final class AppModel {
     // Today's routine
     var morning: [RoutineStep] = Mock.morning
     var evening: [RoutineStep] = Mock.evening
-    var daypart: Daypart = .morning
+    var daypart: Daypart = Daypart.now()
+    var nightMode: NightMode = .auto
+    /// Bumped when every step of today is ticked, to play the confetti.
+    var dayCompletedCelebration = 0
     var doneSteps: Set<String> = ["m1", "m2"]
 
     // Rewards
@@ -174,6 +177,7 @@ final class AppModel {
         profileBio = s.profileBio
         hasAccount = s.hasAccount ?? false
         accountEmail = s.accountEmail
+        nightMode = s.nightMode ?? .auto
         rollover()
     }
 
@@ -192,7 +196,7 @@ final class AppModel {
             profileUpdatedAt: profileUpdatedAt, profileUpdatedBy: profileUpdatedBy, scans: scans,
             stageRoutines: stageRoutines, levelUpSnoozed: levelUpSnoozed, levelUpPostponed: levelUpPostponed,
             profileName: profileName, profileHandle: profileHandle, profileBio: profileBio,
-            hasAccount: hasAccount, accountEmail: accountEmail))
+            hasAccount: hasAccount, accountEmail: accountEmail, nightMode: nightMode))
     }
 
     /// Back to the demo data, for testing from scratch.
@@ -257,6 +261,20 @@ final class AppModel {
     var cartCount: Int { cart.reduce(0) { $0 + $1.quantity } }
     var cartTotal: Int { cart.reduce(0) { $0 + $1.product.price * $1.quantity } }
 
+    /// Whether the app shows its dark night mood at this moment.
+    func isNight(at date: Date) -> Bool {
+        switch nightMode {
+        case .always: true
+        case .off: false
+        case .auto: NightMode.isEveningHours(date) || (hasAccount && selectedTab == .routine && daypart == .evening)
+        }
+    }
+
+    func setNightMode(_ mode: NightMode) {
+        nightMode = mode
+        save()
+    }
+
     func steps(for part: Daypart) -> [RoutineStep] {
         part == .morning ? morning : evening
     }
@@ -269,8 +287,10 @@ final class AppModel {
 
     func toggleStep(_ step: RoutineStep) {
         rollover()
+        let wasFull = dayLog[DayKey.key()]?.isFull ?? false
         if doneSteps.contains(step.id) { doneSteps.remove(step.id) } else { doneSteps.insert(step.id) }
         updateTodayLog()
+        if !wasFull && dayLog[DayKey.key()]?.isFull == true { dayCompletedCelebration += 1 }
         markActive()
         save()
     }
@@ -285,6 +305,7 @@ final class AppModel {
             if packageState == .active { dayInStage += elapsed }
             doneSteps = []
             lastOpenedDay = today
+            daypart = Daypart.now(now)
         }
         if points > 0 && DayKey.daysBetween(lastActiveAt, now) >= Rewards.pointsExpireAfterDays {
             expiredPoints = points

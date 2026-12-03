@@ -64,7 +64,7 @@ struct ShippingView: View {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("שלב \(model.currentStage.id) · \(model.currentStage.name)").captionStyle()
-                    Text("החבילה בדרך").font(.dewy(26, .semibold))
+                    Text("החבילה בדרך").font(Theme.display(32))
                 }
                 .padding(.top, 8)
 
@@ -114,7 +114,7 @@ struct ShippingView: View {
         switch state {
         case 1:
             Image(systemName: "checkmark").font(.dewy(9, .bold)).foregroundStyle(.white)
-                .frame(width: 19, height: 19).background(Circle().fill(Theme.ink))
+                .frame(width: 19, height: 19).background(Circle().fill(Theme.accentGradient))
         case 2:
             Circle().stroke(Theme.ink, lineWidth: 1.5).frame(width: 19, height: 19)
         default:
@@ -364,7 +364,7 @@ struct StageCompleteView: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("השלב הבא · \(next.name)").font(.dewy(17, .semibold))
+                    Text("השלב הבא · \(next.name)").font(Theme.headline(20))
                     Spacer()
                     Text("\(next.weeks) שבועות").captionStyle()
                 }
@@ -445,7 +445,7 @@ struct ProductFeedbackView: View {
                 }
 
                 if let routine, !routine.newProducts.isEmpty {
-                    Text("חדש בחבילה").font(.dewy(15, .semibold)).padding(.top, 6)
+                    Text("חדש בחבילה").font(Theme.headline(19)).padding(.top, 6)
                     ForEach(routine.newProducts) { p in
                         HStack(spacing: 10) {
                             ProductTile(product: p, size: 40)
@@ -496,7 +496,7 @@ struct ProductFeedbackView: View {
             }
             .padding(16)
         }
-        .background(Theme.porcelain)
+        .dewyBackground()
         .navigationTitle("לפני השלב הבא")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
@@ -568,16 +568,21 @@ struct StageStartView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var animate = false
+    @State private var burst = 0
 
     var body: some View {
         ZStack {
-            Theme.porcelain.ignoresSafeArea()
-            ConfettiView(animate: animate)
+            DewyBackdrop()
             VStack(spacing: 10) {
                 Spacer().frame(height: 30)
-                Circle().stroke(Theme.ink, lineWidth: 1.2)
-                    .frame(width: 96, height: 96)
-                    .overlay(Text("\(model.currentStage.id)").font(.dewy(44, .ultraLight)))
+                Circle().fill(Theme.accentGradient)
+                    .overlay(
+                        Circle().fill(RadialGradient(colors: [.white.opacity(0.5), .white.opacity(0)],
+                                                     center: UnitPoint(x: 0.35, y: 0.25), startRadius: 2, endRadius: 50))
+                    )
+                    .frame(width: 104, height: 104)
+                    .overlay(Text("\(model.currentStage.id)").font(Theme.display(52)).foregroundStyle(.white))
+                    .shadow(color: Theme.accentColors[1].opacity(0.45), radius: 20, y: 10)
                     .scaleEffect(animate ? 1 : 0.6)
                 Text("יום 1 מתוך \(model.currentStage.plannedDays)").captionStyle().padding(.top, 8)
                 Text("התחלת את שלב ה\(model.currentStage.name)").font(Theme.display(28)).multilineTextAlignment(.center)
@@ -586,7 +591,7 @@ struct StageStartView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("פתחת הטבה חדשה").captionStyle()
                     Text(model.currentStage.reward.title).font(Theme.display(22))
-                    Text("ההטבה מופעלת אוטומטית בקופה").font(.dewy(12)).foregroundStyle(Color(hex: 0x5A5550))
+                    Text("ההטבה מופעלת אוטומטית בקופה").font(.dewy(12)).foregroundStyle(Theme.muted)
                     Divider().padding(.vertical, 4)
                     HStack {
                         Text("+150 נקודות")
@@ -604,7 +609,7 @@ struct StageStartView: View {
                             : model.currentStage.goal + " " + Guru.whyNow(next: model.currentStage, kept: 0))
 
                 if let next = model.nextStage {
-                    Label("בשלב הבא, \(next.name), ההטבה גדלה: \(next.reward.title)", systemImage: "gift")
+                    Label { Text("בשלב הבא, \(next.name), ההטבה גדלה: \(next.reward.title)") } icon: { GlyphView(glyph: .gift, size: 18, accent: true) }
                         .font(.dewy(12))
                         .foregroundStyle(Theme.sageText)
                         .padding(10)
@@ -617,32 +622,10 @@ struct StageStartView: View {
             }
             .padding(20)
         }
+        .confetti(trigger: burst)
         .onAppear {
             withAnimation(.spring(duration: 0.8)) { animate = true }
+            burst += 1
         }
-    }
-}
-
-struct ConfettiView: View {
-    let animate: Bool
-    private let colors: [Color] = [Theme.ink, Color(hex: 0x8EA596), Theme.rose, Theme.chipBorder]
-
-    var body: some View {
-        GeometryReader { geo in
-            ForEach(0..<24, id: \.self) { k in
-                let r = Double((k * 7919 + 13) % 97) / 97
-                let q = Double((k * 104729 + 7) % 89) / 89
-                RoundedRectangle(cornerRadius: k % 3 == 0 ? 1 : 3)
-                    .fill(colors[k % colors.count])
-                    .frame(width: k % 3 == 0 ? 9 : 5, height: k % 3 == 0 ? 1.5 : 5)
-                    .rotationEffect(.degrees(Double(k * 37)))
-                    .position(x: geo.size.width * (r < 0.5 ? 0.03 + r * 0.4 : 0.57 + r * 0.4),
-                              y: geo.size.height * (0.03 + q * 0.22) + (animate ? 10 : -30))
-                    .opacity(animate ? 1 : 0)
-                    .animation(.easeOut(duration: 1.2).delay(Double(k % 7) * 0.08), value: animate)
-            }
-        }
-        .allowsHitTesting(false)
-        .environment(\.layoutDirection, .leftToRight)
     }
 }
