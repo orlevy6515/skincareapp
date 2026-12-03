@@ -20,7 +20,7 @@ enum StageKind: String, CaseIterable, Codable {
     }
 
     /// The chosen design for each kind (index into `options`).
-    static let chosen: [StageKind: Int] = [:]
+    static let chosen: [StageKind: Int] = [.acne: 2, .maintenance: 1]   // Daniel's picks; option 1 for the rest
 
     var parts: [(path: String, filled: Bool)] {
         let all = Self.options[self] ?? []
