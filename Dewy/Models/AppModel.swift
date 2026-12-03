@@ -346,7 +346,19 @@ final class AppModel {
         item.placement = .onShelf
         item.note = "הוצאת אותו מהשגרה. הוא מחכה במדף שלך."
         if let i = shelf.firstIndex(where: { $0.id == item.id }) { shelf[i] = item }
+        // Keep the stage it suits, so we can suggest it again when that stage comes.
+        if case .shelve(let stageID) = ShelfAdvisor.verdict(for: item, model: self).action, stageID != nil {
+            if let i = shelf.firstIndex(where: { $0.id == item.id }) {
+                shelf[i].targetStageID = stageID
+                shelf[i].suggestionDismissed = stageID == currentStage.id
+            }
+        }
         save()
+    }
+
+    /// The shelf product behind a routine step, when the step uses her own product.
+    func ownItem(for step: RoutineStep) -> ShelfItem? {
+        shelf.first { $0.placement == .inRoutine && ($0.replaced.keys.contains(step.id) || $0.addedSteps.contains(step.id)) }
     }
 
     /// Puts a shelf product into today's routine, as the advisor suggests now.

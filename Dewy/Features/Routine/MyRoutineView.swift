@@ -165,12 +165,20 @@ struct MyRoutineView: View {
                             .font(.dewy(14, .semibold))
                             .foregroundStyle(done ? Theme.sageText : Theme.ink)
                         Text(step.amount).font(.dewy(11)).foregroundStyle(Theme.muted)
+                        if model.ownItem(for: step) != nil {
+                            Label { Text("מהמדף שלך") } icon: { GlyphView(glyph: .jar, size: 11, weight: 1.6) }
+                                .font(.dewy(10.5, .semibold))
+                                .foregroundStyle(Theme.accentText)
+                                .padding(.horizontal, 6).padding(.vertical, 1.5)
+                                .background(Capsule().fill(Theme.iris.opacity(0.12)))
+                                .padding(.vertical, 1)
+                        }
                         if let found = ActiveFamily.of(step.product) {
                             let level = model.ladders[found.family]?.level ?? 1
                             Text("\(found.family.short) · רמה \(level) מתוך \(found.family.levels.count) · \(found.family.level(level).frequency)")
                                 .font(.dewy(10.5)).foregroundStyle(Theme.sageText)
                         }
-                        if let supply = model.supply(for: step.product) {
+                        if model.ownItem(for: step) == nil, let supply = model.supply(for: step.product) {
                             Text(supply.shouldReorder ? "● \(supply.note) · להזמין שוב" : supply.note)
                                 .font(.dewy(10.5))
                                 .foregroundStyle(supply.shouldReorder ? Theme.rose : Theme.muted)

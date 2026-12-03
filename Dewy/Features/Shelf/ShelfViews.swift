@@ -343,6 +343,7 @@ struct ShelfRow: View {
     @Environment(AppModel.self) private var model
     let item: ShelfItem
     @State private var confirmDelete = false
+    @State private var confirmUse: ShelfAdvisor.Verdict?
 
     private var status: String {
         if item.placement == .inRoutine { return "בשגרה" }
@@ -352,28 +353,55 @@ struct ShelfRow: View {
         return "במדף"
     }
 
+    /// Runs a menu action once the menu has closed, so the change doesn't animate under it.
+    private func afterMenu(_ action: @escaping () -> Void) {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(350))
+            withAnimation(.snappy) { action() }
+        }
+    }
+
+    private func use() {
+        let verdict = ShelfAdvisor.verdict(for: item, model: model)
+        if verdict.fitsNow {
+            afterMenu { model.useFromShelf(item) }
+        } else {
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(350))
+                confirmUse = verdict
+            }
+        }
+    }
+
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             ProductTile(product: item.product, size: 44, corner: 10)
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(item.name).font(.dewy(14, .semibold)).lineLimit(1)
-                    Text(status)
-                        .font(.dewy(10.5, .semibold))
-                        .foregroundStyle(item.placement == .inRoutine ? .white : Theme.sageText)
-                        .padding(.horizontal, 7).padding(.vertical, 2)
-                        .background(Capsule().fill(item.placement == .inRoutine ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Theme.sage)))
-                }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(item.name)
+                    .font(.dewy(14, .semibold))
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(status)
+                    .font(.dewy(10.5, .semibold))
+                    .foregroundStyle(item.placement == .inRoutine ? .white : Theme.sageText)
+                    .padding(.horizontal, 7).padding(.vertical, 2)
+                    .background(Capsule().fill(item.placement == .inRoutine ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Theme.sage)))
                 Text(item.note).font(.dewy(11.5)).foregroundStyle(Theme.muted).lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
             Menu {
                 if item.placement == .inRoutine {
-                    Button("להוציא מהשגרה") { withAnimation { model.moveToShelf(item) } }
+                    Button("להוציא מהשגרה") { afterMenu { model.moveToShelf(item) } }
                 } else {
-                    Button("להכניס לשגרה") { withAnimation { model.useFromShelf(item) } }
+                    Button("להכניס לשגרה") { use() }
                 }
-                Button("למחוק מהמדף", role: .destructive) { confirmDelete = true }
+                Button("למחוק מהמדף", role: .destructive) {
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(350))
+                        confirmDelete = true
+                    }
+                }
             } label: {
                 Image(systemName: "ellipsis").font(.dewy(16)).foregroundStyle(Theme.muted).frame(width: 32, height: 32)
             }
@@ -383,6 +411,12 @@ struct ShelfRow: View {
             Button("ביטול", role: .cancel) {}
         } message: {
             Text(item.placement == .inRoutine ? "הוא גם ייצא מהשגרה, והמוצר שהוא החליף יחזור." : "אפשר תמיד להוסיף אותו שוב.")
+        }
+        .alert("להכניס בכל זאת?", isPresented: Binding(get: { confirmUse != nil }, set: { if !$0 { confirmUse = nil } })) {
+            Button("להכניס בכל זאת") { withAnimation(.snappy) { model.useFromShelf(item) } }
+            Button("להשאיר במדף", role: .cancel) {}
+        } message: {
+            Text("\(confirmUse?.detail ?? "") אם תכניסי אותו עכשיו, כדאי להתחיל לאט ולהוציא אותו אם העור מגיב.")
         }
     }
 }
