@@ -81,7 +81,8 @@ struct StageMapView: View {
     private func node(for stage: Stage, index: Int) -> some View {
         switch stage.status {
         case .done:
-            FaceAvatar(index: index, size: 40)
+            Circle().fill(Theme.surface).frame(width: 40, height: 40)
+                .overlay(StageIcon(kind: StageKind.of(stage), size: 24).foregroundStyle(Theme.accentGradient))
                 .overlay(Circle().stroke(Theme.accentGradient, lineWidth: 3).padding(-1.5))
                 .shadow(color: Theme.shadow.opacity(0.25), radius: 6, y: 4)
                 .overlay(alignment: .bottomTrailing) {
@@ -109,7 +110,7 @@ struct StageMapView: View {
                     )
                     .overlay(Circle().stroke(.white.opacity(0.7), lineWidth: 2))
                     .shadow(color: Theme.accentColors[0].opacity(0.45), radius: 10, y: 6)
-                Text("\(stage.id)").font(Theme.display(19)).foregroundStyle(.white)
+                StageIcon(kind: StageKind.of(stage), size: 26, weight: 2).foregroundStyle(.white)
             }
         case .locked:
             Circle()
@@ -117,7 +118,7 @@ struct StageMapView: View {
                 .frame(width: 40, height: 40)
                 .overlay(Circle().stroke(Theme.chipBorder, lineWidth: 1))
                 .shadow(color: Theme.shadow.opacity(0.12), radius: 4, y: 3)
-                .overlay(Text("\(stage.id)").font(Theme.headline(15)).foregroundStyle(Theme.faint))
+                .overlay(StageIcon(kind: StageKind.of(stage), size: 22).foregroundStyle(Theme.faint))
         }
     }
 

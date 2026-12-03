@@ -154,9 +154,12 @@ struct DewyWordmark: View {
         Text(verbatim: "dewy")
             .font(.custom("LaBelleAurore", size: size * 1.6))
             .foregroundStyle(color)
-            .padding(.horizontal, size * 0.25)
-            .padding(.bottom, size * 0.35)  // room for the tail of the "y"
+            // Handwriting reaches past its letter boxes (the tail of the "y"), so leave room on every side.
+            .padding(.leading, size * 0.3)
+            .padding(.trailing, size * 0.75)
+            .padding(.vertical, size * 0.35)
             .fixedSize()
+            .offset(x: size * 0.22)
             .shadow(color: .white.opacity(color == .white ? 0.75 : 0), radius: size * 0.22)
             .shadow(color: Color(hex: 0x3A1D99).opacity(0.28), radius: size * 0.12, y: size * 0.05)
             .mask {

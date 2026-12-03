@@ -91,7 +91,7 @@ private struct WelcomeScreen: View {
             GlyphView(glyph: glyph, size: 22)
                 .frame(width: 36, height: 36)
                 .background(Circle().fill(.white.opacity(0.2)))
-            Text(text).font(.dewy(15, .medium))
+            Text(text).font(.dewy(15, .medium)).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
         .foregroundStyle(.white)
