@@ -142,8 +142,8 @@ struct SplashView: View {
     }
 }
 
-/// The "dewy" wordmark: an elegant copperplate script (the OFL font Pinyon Script) with thick and thin strokes,
-/// a soft glow like light through a cloud, and a faint violet shadow so it stays crisp on white.
+/// The "dewy" wordmark: real pen handwriting (the OFL font La Belle Aurore), with a soft glow like
+/// light through a cloud and a faint violet shadow so it stays crisp on white.
 /// `written` animates it being written left to right.
 struct DewyWordmark: View {
     var size: CGFloat = 40
@@ -152,7 +152,7 @@ struct DewyWordmark: View {
 
     var body: some View {
         Text(verbatim: "dewy")
-            .font(.custom("PinyonScript-Regular", size: size * 1.75))
+            .font(.custom("LaBelleAurore", size: size * 1.6))
             .foregroundStyle(color)
             .padding(.horizontal, size * 0.25)
             .padding(.bottom, size * 0.35)  // room for the tail of the "y"
