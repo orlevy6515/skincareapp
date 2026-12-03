@@ -201,7 +201,8 @@ struct CaptureView: View {
                         .padding(.vertical, 48)
                         .animation(.easeOut(duration: 0.2), value: ready)
                     VStack {
-                        Label(camera.status.message, systemImage: ready ? "checkmark.circle.fill" : "viewfinder")
+                        Label(ready ? (camera.hint.map { "אפשר לצלם · " + $0 } ?? camera.status.message) : camera.status.message,
+                              systemImage: ready ? "checkmark.circle.fill" : "viewfinder")
                             .font(.dewy(13, .semibold))
                             .padding(.horizontal, 12).padding(.vertical, 7)
                             .background(Capsule().fill(.ultraThinMaterial))

@@ -3,7 +3,7 @@ import AVFoundation
 import Vision
 
 /// Front camera with live quality checks: one face, straight, centred, at the right distance, in even light.
-/// The checks guide the person and turn the frame green; the shutter works either way.
+/// The position checks turn the frame green; light and angle only add advice. The shutter works either way.
 @Observable
 final class CameraModel: NSObject {
     enum Status: Equatable {
@@ -25,12 +25,16 @@ final class CameraModel: NSObject {
     }
 
     var status: Status = .starting
+    /// Advice while the frame is already green (light, looking straight).
+    var hint: String?
 
     @ObservationIgnored let session = AVCaptureSession()
     @ObservationIgnored private let videoOutput = AVCaptureVideoDataOutput()
     @ObservationIgnored private let photoOutput = AVCapturePhotoOutput()
     @ObservationIgnored private let queue = DispatchQueue(label: "dewy.camera")
     @ObservationIgnored private var frameCount = 0
+    /// Frames in a row that missed, so one shaky frame doesn't flip the green frame off.
+    @ObservationIgnored private var misses = 0
     @ObservationIgnored private var photoContinuation: CheckedContinuation<UIImage?, Never>?
 
     func start() async {
@@ -90,32 +94,43 @@ final class CameraModel: NSObject {
 
     // MARK: Live checks
 
-    fileprivate func evaluate(_ pixel: CVPixelBuffer) -> Status {
-        let request = VNDetectFaceRectanglesRequest()
-        #if targetEnvironment(simulator)
-        request.usesCPUOnly = true
-        #endif
-        try? VNImageRequestHandler(cvPixelBuffer: pixel, orientation: .up).perform([request])
-        let faces = (request.results ?? []).filter { $0.boundingBox.width > 0.1 }
-        guard let face = faces.max(by: { $0.boundingBox.width < $1.boundingBox.width }) else {
-            return .issue("לא רואים פנים. הביטי ישר למצלמה")
+    /// Green depends only on where the face is: one face, in the frame, roughly centred, at a sensible distance.
+    /// Light and head angle are only advice (`hint`); they never keep the frame from turning green.
+    fileprivate func evaluate(_ pixel: CVPixelBuffer) -> (Status, String?) {
+        // Try the frame as delivered, then turned a quarter either way, in case a phone delivers it sideways.
+        var faces: [VNFaceObservation] = []
+        var orientation = CGImagePropertyOrientation.up
+        for candidate in [CGImagePropertyOrientation.up, .right, .left] {
+            let request = VNDetectFaceRectanglesRequest()
+            #if targetEnvironment(simulator)
+            request.usesCPUOnly = true
+            #endif
+            try? VNImageRequestHandler(cvPixelBuffer: pixel, orientation: candidate).perform([request])
+            faces = (request.results ?? []).filter { $0.boundingBox.width > 0.08 }
+            if !faces.isEmpty { orientation = candidate; break }
         }
-        if faces.count > 1 { return .issue("רק פנים אחד בתמונה") }
+        let sorted = faces.sorted { $0.boundingBox.width > $1.boundingBox.width }
+        guard let face = sorted.first else { return (.issue("לא רואים פנים. הביטי ישר למצלמה"), nil) }
+        // A small face far behind doesn't count, only a second face about as close.
+        if sorted.count > 1, sorted[1].boundingBox.width > face.boundingBox.width * 0.6 {
+            return (.issue("רק פנים אחד בתמונה"), nil)
+        }
 
         let bb = face.boundingBox
-        // Tolerant on purpose: these only decide when the frame turns green.
-        if bb.width < 0.3 { return .issue("קרבי את הטלפון לפנים") }
-        if bb.width > 0.88 { return .issue("הרחיקי מעט את הטלפון") }
-        if abs(bb.midX - 0.5) > 0.2 || abs(bb.midY - 0.5) > 0.22 { return .issue("מרכזי את הפנים בתוך המסגרת") }
-        if let yaw = face.yaw?.doubleValue, abs(yaw) > 0.4 { return .issue("הביטי ישר למצלמה") }
-        if let roll = face.roll?.doubleValue, abs(roll) > 0.35 { return .issue("ישרי את הראש") }
+        if bb.width < 0.2 { return (.issue("קרבי את הטלפון לפנים"), nil) }
+        if bb.width > 0.95 { return (.issue("הרחיקי מעט את הטלפון"), nil) }
+        if abs(bb.midX - 0.5) > 0.28 || abs(bb.midY - 0.5) > 0.3 { return (.issue("מרכזי את הפנים בתוך המסגרת"), nil) }
 
-        let (left, right) = Self.luma(pixel, face: bb)
-        let light = (left + right) / 2
-        if light < 0.2 { return .issue("חשוך מדי. עמדי מול חלון או מנורה") }
-        if light > 0.92 { return .issue("יותר מדי אור. התרחקי מאור ישיר") }
-        if abs(left - right) > 0.25 { return .issue("האור לא אחיד. פני אל מקור האור") }
-        return .ready
+        var hint: String?
+        if let yaw = face.yaw?.doubleValue, abs(yaw) > 0.6 { hint = "הביטי ישר למצלמה" }
+        if orientation == .up {
+            let (left, right) = Self.luma(pixel, face: bb)
+            let light = (left + right) / 2
+            if light < 0.15 { hint = "קצת חשוך. עדיף מול חלון או מנורה" }
+            else if light > 0.95 { hint = "הרבה אור. עדיף להתרחק מאור ישיר" }
+            else if abs(left - right) > 0.35 { hint = "האור לא אחיד. עדיף לפנות אל מקור האור" }
+        }
+        return (.ready, hint)
     }
 
     /// Average brightness of the left and right halves of the face, 0...1.
@@ -148,10 +163,15 @@ final class CameraModel: NSObject {
 extension CameraModel: AVCaptureVideoDataOutputSampleBufferDelegate {
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         frameCount += 1
-        guard frameCount % 6 == 0, let pixel = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
-        let result = evaluate(pixel)
+        guard frameCount % 5 == 0, let pixel = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+        let (result, hint) = evaluate(pixel)
+        misses = result == .ready ? 0 : misses + 1
+        let missedInARow = misses
         DispatchQueue.main.async {
+            // Once green, stay green until about half a second of misses, so it doesn't flicker.
+            if self.status == .ready && result != .ready && missedInARow < 3 { return }
             if self.status != result { self.status = result }
+            if self.hint != hint { self.hint = hint }
         }
     }
 }
